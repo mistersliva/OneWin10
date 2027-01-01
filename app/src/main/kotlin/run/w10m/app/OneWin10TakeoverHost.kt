@@ -178,10 +178,14 @@ object OneWin10TakeoverHost {
             }
         }, "onewin10-telemetry").apply { isDaemon = true }.start()
 
-        // Start built-in OneWin10 Store local server (http://127.0.0.1:8088) directly inside Windows 10 Mobile
+        // Start built-in OneWIN Control Center & Store server (http://127.0.0.1:8088) directly inside Windows 10 Mobile
         val storeServer = drivePath?.let { path ->
             OneWin10StoreServer(
                 driveRoot = File(path),
+                stageDir = File("/data/local/tmp/onewin10"),
+                width = width,
+                height = height,
+                refreshHz = refreshHz,
                 onTriggerInstall = {
                     sendLine("r\t--no-console\t--system\tC:\\Programs\\W10M\\setup.exe\tinstall-queue")
                 },
@@ -277,12 +281,9 @@ object OneWin10TakeoverHost {
                                 }
                             }
                             line.startsWith("s A settings") -> {
-                                // "Back to One UI" tile tapped inside Windows 10 Mobile!
-                                println("[OneWin10Takeover] Back to One UI app tapped inside Windows -> returning to One UI")
-                                sendLine("X")
-                                runCatching { Thread.sleep(1500L) }
-                                running.set(false)
-                                exitLatch.countDown()
+                                // "OneWIN" tile tapped inside Windows 10 Mobile -> open OneWIN Control Center (logs, temp, settings, Store & confirmed return)!
+                                println("[OneWin10Takeover] OneWIN tile tapped -> opening http://127.0.0.1:8088/ inside Windows")
+                                sendLine("r\t--no-console\tC:\\Programs\\W10M\\W10M.Browser\\browser.exe\thttp://127.0.0.1:8088/")
                             }
                             line.startsWith("s W look") -> {
                                 runCatching { pushTelemetry(force = true) }
