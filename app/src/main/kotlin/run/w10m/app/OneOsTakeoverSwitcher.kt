@@ -240,6 +240,11 @@ done
         if [ "${'$'}(getprop init.svc.zygote 2>/dev/null)" = "running" ]; then
             setprop ctl.stop zygote 2>/dev/null || true
         fi
+        # Keep wlan0 default route & policy rule pinned in case netd flushes them
+        if [ -n "${'$'}WLAN_GW" ]; then
+            ip route replace default via "${'$'}WLAN_GW" dev wlan0 table main 2>/dev/null || true
+            ip rule show 2>/dev/null | grep -q "^50:" || ip rule add pref 50 from all lookup main 2>/dev/null || true
+        fi
         sleep 5
     done
 ) >/dev/null 2>&1 &
@@ -254,6 +259,8 @@ export POCKETNT_GPU="$gpuMode"
 export POCKETNT_PROCESSES="0"
 export POCKETNT_SUSPENDED="0"
 export POCKETNT_LOG_LIMIT="4000000"
+export ONEWIN10_DIRECT_DNS="1"
+[ -n "${'$'}WLAN_GW" ] && export ONEWIN10_DNS_SERVER="${'$'}WLAN_GW"
 
 cd "$filesDir" || exit 1
 "$pocketnt" --root "$drivePath" --log "${'$'}STAGE/kernel.log" --no-console --session "${'$'}SOCK" --boot >"${'$'}STAGE/kernel.stdout.log" 2>&1 &
