@@ -1,47 +1,83 @@
 # OneWin10 — Windows 10 Mobile (Dedicated OneOS Edition)
 
-**OneWin10** — выделенный порт **Windows 10 Mobile (ARM64, Build 10.0.15254)** в формате OneOS с отдельным именем пакета **`com.onewin10.os`** (можно устанавливать рядом с оригинальным OneOS и WinDroid). Все остальные Android-системы из OneOS (ColorOS, Pixel, HyperOS, Nothing OS, OriginOS, OxygenOS, LineageOS и т.д.) полностью вырезаны — оставлена **только Windows 10 Mobile**.
+[![Release](https://img.shields.io/github/v/release/mistersliva/OneWin10?style=flat-square&color=1C5FD6)](https://github.com/mistersliva/OneWin10/releases/latest)
+[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg?style=flat-square)](LICENSE)
 
-## Что сделано
+**OneWin10** runs unmodified **Windows 10 Mobile (ARM64, Build 10.0.15254)** alongside Samsung One UI on rooted ARM64 Android phones using **real OneOS-style userspace takeover** — stopping One UI (`zygote` + `system_server`) and booting Windows 10 Mobile directly onto `SurfaceFlinger` at up to **120 Hz** with **Vulkan GPU acceleration**.
 
-- **Новое имя пакета:** `com.onewin10.os` (не конфликтует с `com.fahadali.oneos` и `run.w10m.app`).
-- **Только Windows 10 Mobile:** единая панель запуска в стиле OneOS (`OneOsDashboardActivity`) без списка других ОС.
-- **Нативный запуск ARM64 (движок WinDroid / PocketNT):** бинарники Windows 10 Mobile выполняются напрямую на процессоре ARM64 без тяжёлой виртуальной машины через пользовательское NT-ядро (`pocketnt`, перехват `svc` через `seccomp`) и аппаратное ускорение **Vulkan** (`pntgpu`).
-- **Поддержка 120 Гц и оптимизация против лагов:**
-  - В ядре (`kernel/src/win32k/host.cpp`) снижена задержка склейки грязных кадров при ≥ 90 Гц до `≤ 1.5 мс` (вместо `4.2 мс`), чтобы не съедать половину бюджета кадра на 120 Гц (`8.33 мс`).
-  - Аппаратное ускорение **Vulkan GPU (`pntgpu`)** включено по умолчанию (`Windows.kt`).
-  - В `MainActivity.kt` принудительно выставляются `preferredDisplayModeId`, `preferredRefreshRate` и `Surface.setFrameRate(..., FRAME_RATE_COMPATIBILITY_FIXED_SOURCE, CHANGE_FRAME_RATE_ALWAYS)`, чтобы One UI LTPO не сбрасывал экран обратно на 60 Гц.
-  - Поток отрисовки `Screen.kt` работает с приоритетом `THREAD_PRIORITY_URGENT_DISPLAY` + triple-buffered `AHardwareBuffer` / `EGLImageKHR` / NEON `stnp`.
-- **OneOS Root Performance Boost (`OneOsRootBooster.kt`):**
-  - Автоматически определяет root (KernelSU / APatch / Magisk), при этом приложение работает и без root.
-  - С root автоматически снимает ограничение Android 12+ на 32 дочерних процесса (`max_phantom_processes 2147483647`), повышает CPU/IO-приоритет и защиту от OOM для `pocketnt` и `pntgpu`, опционально очищает фоновые приложения One UI перед переключением (`am kill-all`) и фиксирует 120 Гц на время сессии с восстановлением при возврате в One UI.
-- **Фирменный возврат в One UI:** удержание **Volume Up + Volume Down в течение 3 секунд** (как в OneOS) мгновенно возвращает вас в One UI.
+- **Dedicated Package ID:** `com.onewin10.os` (coexists cleanly with both OneOS and WinDroid).
+- **Windows 10 Mobile Only:** All other Android guest systems from OneOS have been removed.
+- **No VM, No Flashing:** Unmodified ARM64 Windows 10 Mobile binaries execute natively on the phone's CPU via the user-mode NT kernel (`pocketnt`) and Vulkan D3D11 worker (`pntgpu`).
 
-## Сборка APK
+---
 
-### Способ 1: GitHub Actions (рекомендуется, без установки SDK локально)
-1. Загрузите содержимое этой папки в ваш репозиторий на GitHub.
-2. Откройте вкладку **Actions → APK → Run workflow**.
-3. Скачайте готовый `OneWin10-*.apk` из артефактов сборки.
-   Образ `windows.w10p` приложение скачает автоматически при первом запуске (либо его можно импортировать вручную).
+## Features
 
-### Способ 2: Локально (Linux / macOS / WSL2)
-Требуются: **JDK 21**, **Android SDK** (`platforms;android-36`, `build-tools;36.0.0`, `ndk;28.2.13676358`), **CMake 3.20+**, **Ninja**, **Rust** (`rustup target add aarch64-linux-android`).
+- **Real OneOS Userspace Takeover:** Stops One UI (`ctl.stop zygote`), frees host RAM/CPU, removes Android's 32-child-process limit (`POCKETNT_PROCESSES=0`), disarms & feeds Samsung's `WatchdogSoftdog` (`/dev/watchdog`), and renders Windows 10 Mobile 1:1 on the full physical display via standalone `app_process64` + `SurfaceControl` + `libw10mscreen.so`.
+- **120 Hz & Low-Latency Pipeline:**
+  - Kernel dirty-frame coalescing reduced to `≤ 1.5 ms` at ≥ 90 Hz (`kernel/src/win32k/host.cpp`).
+  - Hardware **Vulkan GPU (`pntgpu`)** enabled by default (`Adreno`, `Mali`, `Xclipse`), with automatic fallback to WARP.
+  - Triple-buffered `AHardwareBuffer` + `EGLImageKHR` + NEON non-temporal stores (`w10m-screen`).
+  - Locks One UI LTPO refresh rate during sessions and restores it automatically upon return.
+- **Hardware & System Bridges (while One UI is stopped):**
+  - Raw Linux multi-touch (`sec_touchscreen` / MT Protocol B) and hardware volume buttons via `/dev/input/event*`.
+  - Audio output directly to `audioserver` via AAudio (`w10m-sound`).
+  - Live **Battery level & charging status**, **Wi-Fi / network status**, and **Timezone** directly from Linux sysfs (`/sys/class/power_supply/battery`, `/sys/class/net/wlan0`).
+- **Two Ways Back to One UI:**
+  - Tap the **Back to One UI** tile directly on the Windows 10 Mobile Start screen.
+  - Hold **Volume Up + Volume Down for 3 seconds** anywhere inside Windows 10 Mobile.
+  - Automatic in-place One UI recovery (`ctl.start zygote`) with a 30-second failsafe reboot if recovery stalls.
+- **Windows 10 Mobile App Store & Sideloading:** Built-in links to **WUT (Windows Universal Tool)**, **Live Store**, and **AppX4Fun**, plus direct `.appx`, `.appxbundle`, `.msix`, `.msixbundle`, and `.xap` installation.
+
+---
+
+## Current Limitations
+
+- **Bluetooth:** Not yet implemented in the `pocketnt` NT kernel.
+- **Camera (Takeover Mode):** Android's `Camera2` API depends on `system_server` permission checks while `zygote` is stopped; a native NDK/HAL camera bridge is planned for a future release.
+- **Microsoft Online Services:** Retired Microsoft servers (Microsoft Account sign-in, legacy Microsoft Store, OneDrive sync) no longer operate.
+
+---
+
+## Getting Started
+
+1. Download and install the latest APK from [Releases](https://github.com/mistersliva/OneWin10/releases/latest).
+2. Grant **Superuser (root)** to **OneWin10** (`com.onewin10.os`) in **KernelSU / Magisk / APatch**.
+3. Open **OneWin10** and tap **Download & Set Up Windows 10 Mobile** to download and unpack `windows.w10p` (or import a local `.w10p` file).
+4. Once setup finishes, tap **Switch to Windows 10 Mobile → Switch now**.
+5. To return to One UI, tap **Back to One UI** on the Windows Start screen or hold **Volume Up + Volume Down for 3 seconds**.
+
+---
+
+## Building from Source
+
+### Option 1: GitHub Actions (Recommended)
+Run the **APK** workflow in the **Actions** tab (`.github/workflows/apk.yml`) to build `pocketnt`, `pntgpu`, all Rust crates, and a signed `OneWin10-*.apk`.
+
+### Option 2: Local Build
+Requirements: **JDK 21**, **Android SDK** (`platforms;android-36`, `build-tools;36.0.0`, `ndk;28.2.13676358`), **CMake 3.20+**, **Ninja**, **Rust** (`rustup target add aarch64-linux-android`).
 
 ```sh
 export ANDROID_HOME=/path/to/android-sdk
 export ANDROID_NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358
 
-# 1. Сборка NT-ядра (pocketnt + pntgpu)
-kernel/scripts/build.sh
+# 1. Build the native ARM64 NT kernel (pocketnt + pntgpu)
+cmake -S kernel -B work/build/kernel -G Ninja \
+  -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake" \
+  -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-31 -DCMAKE_BUILD_TYPE=Release
+cmake --build work/build/kernel -j
 
-# 2. Сборка Android APK (com.onewin10.os)
+# 2. Build Rust native libraries and OneWin10 APK (com.onewin10.os)
 cd app
 ./gradlew assembleRelease -Pw10m.pack=
 ```
 
-Готовый APK: `app/build/outputs/apk/release/OneWin10-release.apk`.
+Output APK: `app/build/outputs/apk/release/OneWin10-release.apk`.
 
-## Лицензия и благодарности
+---
 
-Основано на проектах **[WinDroid](https://github.com/WindySha/WinDroid)** (GPLv3), **[PocketNT](https://github.com/everettjf/PocketNT)** и идеях **[OneOS](https://github.com/fahadalijaved/OneOS)** (Apache-2.0). Распространяется под лицензией **GNU GPL v3** (см. `LICENSE`).
+## Credits & License
+
+Built on **[WinDroid](https://github.com/WindySha/WinDroid)** (GPLv3), **[PocketNT](https://github.com/everettjf/PocketNT)**, and inspired by **[OneOS](https://github.com/fahadalijaved/OneOS)** (Apache-2.0) and **[OneiOS](https://github.com/akshaynexus/OneiOS)**.
+
+Licensed under the **GNU General Public License v3.0** — see [LICENSE](LICENSE) and [THIRD-PARTY.md](THIRD-PARTY.md).
