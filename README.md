@@ -8,6 +8,7 @@
 - **Dedicated Package ID:** `com.onewin10.os` (coexists cleanly with both OneOS and WinDroid).
 - **Windows 10 Mobile Only:** All other Android guest systems from OneOS have been removed.
 - **No VM, No Flashing:** Unmodified ARM64 Windows 10 Mobile binaries execute natively on the phone's CPU via the user-mode NT kernel (`pocketnt`) and Vulkan D3D11 worker (`pntgpu`).
+- **Devices tested:** only on **Samsung S25 (S931B `pa1q`)**.
 
 ---
 
@@ -22,12 +23,13 @@
 - **Hardware & System Bridges (while One UI is stopped):**
   - Raw Linux multi-touch (`sec_touchscreen` / MT Protocol B) and hardware volume buttons via `/dev/input/event*`.
   - Audio output directly to `audioserver` via AAudio (`w10m-sound`).
-  - Live **Battery level & charging status**, **Wi-Fi / network status**, and **Timezone** directly from Linux sysfs (`/sys/class/power_supply/battery`, `/sys/class/net/wlan0`).
-- **Two Ways Back to One UI:**
-  - Tap the **Back to One UI** tile directly on the Windows 10 Mobile Start screen.
-  - Hold **Volume Up + Volume Down for 3 seconds** anywhere inside Windows 10 Mobile.
-  - Automatic in-place One UI recovery (`ctl.start zygote`) with a 30-second failsafe reboot if recovery stalls.
-- **Windows 10 Mobile App Store & Sideloading:** Built-in links to **WUT (Windows Universal Tool)**, **Live Store**, and **AppX4Fun**, plus direct `.appx`, `.appxbundle`, `.msix`, `.msixbundle`, and `.xap` installation.
+  - Live **Wi-Fi & Internet** while One UI is stopped (freezes Android Wi-Fi HAL / `wificond` / `wpa_supplicant` via `SIGSTOP` so `wlan0` keeps its radio link, pins `wlan0` policy routing, and uses direct UDP DNS in `pocketnt`).
+  - Live **Battery level & charging status** and **Timezone** directly from Linux sysfs (`/sys/class/power_supply/battery`).
+- **In-Windows OneWIN Control Center & Two Ways Back to One UI:**
+  - Tap the **OneWIN** tile on the Windows 10 Mobile Start screen (or quick-press **Volume Up + Volume Down**) to open the Windows 10 Mobile-styled control center with **CPU/battery temperatures**, an **interactive brightness slider**, **live session/kernel logs**, and a **two-step confirmed Return to One UI**.
+  - Hold **Volume Up + Volume Down for 3 seconds** anywhere inside Windows 10 Mobile for immediate return.
+  - Automatic in-place One UI recovery (`SIGCONT` Wi-Fi daemons + `ctl.start zygote`) with a 30-second failsafe reboot if recovery stalls.
+- **Built-in Store & Sideloading:** Pre-installed local Store server (`http://127.0.0.1:8088`) plus direct `.appx`, `.appxbundle`, `.msix`, `.msixbundle`, and `.xap` installation.
 
 ---
 
