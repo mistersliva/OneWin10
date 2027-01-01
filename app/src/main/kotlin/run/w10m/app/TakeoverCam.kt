@@ -9,6 +9,8 @@ internal object TakeoverCam {
         System.loadLibrary("w10mcamera")
         System.loadLibrary("onewin10cam")
         true
+    }.onFailure {
+        System.err.println("[TakeoverCam] loadLibrary failed: $it")
     }.getOrDefault(false)
 
     @JvmStatic external fun probe(): String

@@ -1,5 +1,6 @@
 package run.w10m.app
 
+import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -8,17 +9,15 @@ import android.graphics.RectF
 import android.graphics.Typeface
 import android.view.Surface
 import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 
 /**
  * Native SurfaceFlinger overlay UI for the in-Windows "OneWIN" control center.
  *
- * Triggered when the user taps the "OneWIN" tile on the Windows 10 Mobile Start screen (`s A settings`).
- * Runs 100% natively on SurfaceFlinger (zero EdgeHTML / UWP activation dependency, never crashes):
- * - Live CPU temperature (°C), Battery temperature (°C), Battery %, and 120 Hz display status
- * - Brightness presets (25% / 50% / 75% / 100%)
- * - Live Logs viewer (`session.log`, `host.log`, `kernel.log`) with Refresh
- * - "Return to One UI" button WITH explicit two-step confirmation dialog
- * - "Back to Windows" button to dismiss overlay immediately.
+ * Uses the EXACT same proven `Native.open(surface)` + `Native.draw(...)` EGL/AHB pipeline that
+ * renders Windows 10 Mobile on Android 17 / One UI 9 — rendering into an offscreen ARGB Bitmap
+ * and blitting directly to the top SurfaceFlinger layer (zero `lockCanvas` / BLAST crashes).
  */
 class OneWin10OverlayUi(
     private val width: Int,
@@ -29,46 +28,67 @@ class OneWin10OverlayUi(
 ) {
     private var sc: Any? = null
     private var surface: Surface? = null
+    private var nativeWin: Long = 0L
+    private var bitmap: Bitmap? = null
+    private var pixelBuf: ByteBuffer? = null
+    private var intPixels: IntArray? = null
+
     @Volatile var visible: Boolean = false
         private set
 
     private var confirmingReturn = false
-    private var statusBanner = "OneWIN Control Center · Store active at http://127.0.0.1:8088"
+    private var statusBanner = "OneWIN · Store active at http://127.0.0.1:8088"
     private val buttons = mutableListOf<Btn>()
 
     private data class Btn(val rect: RectF, val label: String, val fill: Int, val onClick: () -> Unit)
 
+    @Synchronized
     fun show() {
-        if (visible) {
-            render()
-            return
-        }
-        confirmingReturn = false
-        if (surface == null) createLayer()
-        if (surface == null || surface?.isValid != true) {
-            System.err.println("[OneWIN-Overlay] Cannot show overlay: surface is null/invalid")
-            visible = false
-            return
-        }
-        setLayerVisible(true)
-        if (render()) {
-            visible = true
-            println("[OneWIN-Overlay] Overlay shown successfully")
-        } else {
-            System.err.println("[OneWIN-Overlay] render() failed -> hiding overlay so Windows stays responsive")
-            setLayerVisible(false)
+        runCatching {
+            if (visible) {
+                render()
+                return
+            }
+            confirmingReturn = false
+            if (nativeWin == 0L) createLayer()
+            if (nativeWin == 0L) {
+                System.err.println("[OneWIN-Overlay] Cannot show: nativeWin == 0")
+                visible = false
+                return
+            }
+            setLayerVisible(true)
+            if (render()) {
+                visible = true
+                println("[OneWIN-Overlay] Overlay visible!")
+            } else {
+                setLayerVisible(false)
+                visible = false
+            }
+        }.onFailure {
+            System.err.println("[OneWIN-Overlay] show() error: $it")
+            it.printStackTrace()
             visible = false
         }
     }
 
+    @Synchronized
     fun hide() {
         visible = false
         confirmingReturn = false
         setLayerVisible(false)
     }
 
+    @Synchronized
     fun release() {
         visible = false
+        if (nativeWin != 0L) {
+            runCatching { Native.close(nativeWin) }
+            nativeWin = 0L
+        }
+        runCatching { bitmap?.recycle() }
+        bitmap = null
+        pixelBuf = null
+        intPixels = null
         runCatching { surface?.release() }
         surface = null
         sc?.let { ctrl ->
@@ -84,13 +104,15 @@ class OneWin10OverlayUi(
         sc = null
     }
 
-    /** Handles a finger-up tap at `(x, y)` in physical screen pixels while overlay is visible. */
     fun onTap(x: Int, y: Int) {
         if (!visible) return
         val hit = synchronized(buttons) {
             buttons.firstOrNull { it.rect.contains(x.toFloat(), y.toFloat()) }
         }
-        hit?.onClick?.invoke()
+        if (hit != null) {
+            println("[OneWIN-Overlay] Button tapped: ${hit.label}")
+            runCatching { hit.onClick.invoke() }.onFailure { it.printStackTrace() }
+        }
     }
 
     private fun createLayer() {
@@ -102,7 +124,7 @@ class OneWin10OverlayUi(
             val builder = builderCls.getDeclaredConstructor().newInstance()
             builderCls.getMethod("setName", String::class.java).invoke(builder, "OneWIN-Overlay")
             builderCls.getMethod("setBufferSize", Int::class.javaPrimitiveType, Int::class.javaPrimitiveType).invoke(builder, width, height)
-            runCatching { builderCls.getMethod("setFormat", Int::class.javaPrimitiveType).invoke(builder, PixelFormat.RGBA_8888) }
+            runCatching { builderCls.getMethod("setFormat", Int::class.javaPrimitiveType).invoke(builder, PixelFormat.RGBX_8888) }
             runCatching { builderCls.getMethod("setBLASTLayer").invoke(builder) }
             val ctrl = builderCls.getMethod("build").invoke(builder) ?: return
 
@@ -114,9 +136,20 @@ class OneWin10OverlayUi(
             txCls.getMethod("apply").invoke(tx)
             runCatching { txCls.getMethod("close").invoke(tx) }
 
+            val s = Surface::class.java.getConstructor(scCls).newInstance(ctrl)
+            val win = Native.open(s)
+            if (win == 0L) {
+                s.release()
+                System.err.println("[OneWIN-Overlay] Native.open() returned 0")
+                return
+            }
             sc = ctrl
-            surface = Surface::class.java.getConstructor(scCls).newInstance(ctrl)
-            println("[OneWIN-Overlay] SurfaceControl created: valid=${surface?.isValid}")
+            surface = s
+            nativeWin = win
+            bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+            intPixels = IntArray(width * height)
+            pixelBuf = ByteBuffer.allocateDirect(width * height * 4).order(ByteOrder.LITTLE_ENDIAN)
+            println("[OneWIN-Overlay] Native EGL/AHB overlay created (win=$win)")
         }.onFailure {
             System.err.println("[OneWIN-Overlay] createLayer failed: $it")
             it.printStackTrace()
@@ -135,186 +168,186 @@ class OneWin10OverlayUi(
         }
     }
 
-    fun render(): Boolean {
-        val s = surface ?: return false
-        if (!s.isValid) return false
-        val canvas: Canvas = runCatching { s.lockCanvas(null) }.onFailure {
-            System.err.println("[OneWIN-Overlay] lockCanvas failed: $it")
-        }.getOrNull() ?: return false
-        try {
-            val scScale = width / 360f
-            fun px(dp: Float) = dp * scScale
+    @Synchronized
+    fun render(): Boolean = runCatching {
+        val bmp = bitmap ?: return false
+        val ints = intPixels ?: return false
+        val buf = pixelBuf ?: return false
+        if (nativeWin == 0L) return false
 
-            val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xF2000000.toInt() }
-            val cardPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF161618.toInt() }
-            val tilePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF23272F.toInt() }
-            val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.WHITE
-                textSize = px(26f)
-                typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
-            }
-            val blueTitlePaint = Paint(titlePaint).apply { color = 0xFF2F6FE0.toInt() }
-            val hPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.WHITE
-                textSize = px(16f)
-                typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
-            }
-            val mutedPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = 0xFFA0A0A4.toInt()
-                textSize = px(12.5f)
-            }
-            val valPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.WHITE
-                textSize = px(18f)
-                typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
-            }
-            val logPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = 0xFFD0DAE8.toInt()
-                textSize = px(10.5f)
-                typeface = Typeface.MONOSPACE
-            }
-            val btnTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.WHITE
-                textSize = px(14.5f)
-                typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
-                textAlign = Paint.Align.CENTER
-            }
+        val canvas = Canvas(bmp)
+        val scScale = width / 360f
+        fun px(dp: Float) = dp * scScale
 
-            canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), bgPaint)
-
-            val pad = px(18f)
-            val newButtons = mutableListOf<Btn>()
-
-            fun drawBtn(rect: RectF, label: String, fill: Int, onClick: () -> Unit) {
-                val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = fill }
-                canvas.drawRoundRect(rect, px(22f), px(22f), p)
-                val ty = rect.centerY() - (btnTextPaint.descent() + btnTextPaint.ascent()) / 2f
-                canvas.drawText(label, rect.centerX(), ty, btnTextPaint)
-                newButtons += Btn(rect, label, fill, onClick)
-            }
-
-            var y = px(44f)
-            // Header: "OneWIN"
-            canvas.drawText("One", pad, y, titlePaint)
-            canvas.drawText("WIN", pad + titlePaint.measureText("One"), y, blueTitlePaint)
-
-            // Top-right Close button
-            val closeRect = RectF(width - pad - px(120f), y - px(26f), width - pad, y + px(12f))
-            drawBtn(closeRect, "Back to Win10", 0xFF333336.toInt()) { hide() }
-            y += px(24f)
-
-            canvas.drawText(statusBanner, pad, y, mutedPaint)
-            y += px(18f)
-
-            if (confirmingReturn) {
-                // Confirmation card
-                val cRect = RectF(pad, y + px(40f), width - pad, y + px(270f))
-                canvas.drawRoundRect(cRect, px(24f), px(24f), cardPaint)
-                canvas.drawText("Return to One UI?", cRect.left + px(20f), cRect.top + px(42f), titlePaint)
-                canvas.drawText("Windows 10 Mobile will shut down cleanly", cRect.left + px(20f), cRect.top + px(74f), mutedPaint)
-                canvas.drawText("and Samsung One UI will restart.", cRect.left + px(20f), cRect.top + px(94f), mutedPaint)
-
-                drawBtn(
-                    RectF(cRect.left + px(20f), cRect.top + px(125f), cRect.right - px(20f), cRect.top + px(173f)),
-                    "Yes, Return to One UI",
-                    0xFFC42B22.toInt(),
-                ) {
-                    statusBanner = "Returning to One UI…"
-                    confirmingReturn = false
-                    render()
-                    onConfirmReturnToOneUi()
-                }
-                drawBtn(
-                    RectF(cRect.left + px(20f), cRect.top + px(185f), cRect.right - px(20f), cRect.top + px(231f)),
-                    "Cancel",
-                    0xFF333336.toInt(),
-                ) {
-                    confirmingReturn = false
-                    render()
-                }
-            } else {
-                // 1. Telemetry Card (CPU Temp, Battery Temp, Battery %, Refresh Rate)
-                val (batPct, batStatus, batTemp) = readBattery()
-                val cpuTemp = readCpuTemp()
-                val card1 = RectF(pad, y, width - pad, y + px(152f))
-                canvas.drawRoundRect(card1, px(22f), px(22f), cardPaint)
-                canvas.drawText("System Telemetry", card1.left + px(16f), card1.top + px(28f), hPaint)
-
-                val colW = (card1.width() - px(42f)) / 2f
-                val tTop1 = card1.top + px(40f)
-                val tH = px(46f)
-                fun drawTile(col: Int, row: Int, lbl: String, v: String) {
-                    val tx = card1.left + px(16f) + col * (colW + px(10f))
-                    val ty = tTop1 + row * (tH + px(8f))
-                    canvas.drawRoundRect(RectF(tx, ty, tx + colW, ty + tH), px(12f), px(12f), tilePaint)
-                    canvas.drawText(lbl, tx + px(10f), ty + px(16f), mutedPaint)
-                    canvas.drawText(v, tx + px(10f), ty + px(37f), valPaint)
-                }
-                drawTile(0, 0, "CPU Temp", cpuTemp?.let { String.format(java.util.Locale.ROOT, "%.1f °C", it) } ?: "N/A")
-                drawTile(1, 0, "Battery Temp", batTemp?.let { String.format(java.util.Locale.ROOT, "%.1f °C", it) } ?: "N/A")
-                drawTile(0, 1, "Battery", if (batPct >= 0) "$batPct% ($batStatus)" else "N/A")
-                drawTile(1, 1, "Display", "${width}×${height} · ${refreshHz} Hz")
-                y = card1.bottom + px(12f)
-
-                // 2. Brightness Card
-                val card2 = RectF(pad, y, width - pad, y + px(92f))
-                canvas.drawRoundRect(card2, px(22f), px(22f), cardPaint)
-                canvas.drawText("Display Brightness", card2.left + px(16f), card2.top + px(28f), hPaint)
-                val bW = (card2.width() - px(52f)) / 4f
-                val presets = intArrayOf(25, 50, 75, 100)
-                for (i in presets.indices) {
-                    val bx = card2.left + px(16f) + i * (bW + px(6.5f))
-                    val pct = presets[i]
-                    drawBtn(RectF(bx, card2.top + px(40f), bx + bW, card2.top + px(78f)), "$pct%", 0xFF23272F.toInt()) {
-                        setBrightness(pct)
-                        statusBanner = "Brightness set to $pct%"
-                        render()
-                    }
-                }
-                y = card2.bottom + px(12f)
-
-                // 3. Live Logs Card
-                val bottomReserve = px(82f)
-                val card3Bottom = (height - bottomReserve - px(12f)).coerceAtLeast(y + px(140f))
-                val card3 = RectF(pad, y, width - pad, card3Bottom)
-                canvas.drawRoundRect(card3, px(22f), px(22f), cardPaint)
-                canvas.drawText("Live Logs (session / host / kernel)", card3.left + px(16f), card3.top + px(28f), hPaint)
-                drawBtn(
-                    RectF(card3.right - px(96f), card3.top + px(8f), card3.right - px(12f), card3.top + px(36f)),
-                    "Refresh",
-                    0xFF23272F.toInt(),
-                ) { render() }
-
-                val lines = collectRecentLogs(18)
-                var ly = card3.top + px(54f)
-                val lineStep = px(14f)
-                for (ln in lines) {
-                    if (ly > card3.bottom - px(10f)) break
-                    val clipped = if (ln.length > 52) ln.substring(0, 52) + "…" else ln
-                    canvas.drawText(clipped, card3.left + px(14f), ly, logPaint)
-                    ly += lineStep
-                }
-
-                // 4. Bottom "Return to One UI" pill button (opens confirmation!)
-                drawBtn(
-                    RectF(pad, height - px(74f), width - pad, height - px(22f)),
-                    "Return to One UI",
-                    0xFF2F6FE0.toInt(),
-                ) {
-                    confirmingReturn = true
-                    render()
-                }
-            }
-
-            synchronized(buttons) {
-                buttons.clear()
-                buttons.addAll(newButtons)
-            }
-            return true
-        } finally {
-            runCatching { s.unlockCanvasAndPost(canvas) }
+        val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF090B10.toInt() }
+        val cardPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF161618.toInt() }
+        val tilePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF23272F.toInt() }
+        val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            textSize = px(26f)
+            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
         }
-    }
+        val blueTitlePaint = Paint(titlePaint).apply { color = 0xFF2F6FE0.toInt() }
+        val hPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            textSize = px(16f)
+            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+        }
+        val mutedPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xFFA0A0A4.toInt()
+            textSize = px(12.5f)
+        }
+        val valPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            textSize = px(17.5f)
+            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+        }
+        val logPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xFFD0DAE8.toInt()
+            textSize = px(10.5f)
+            typeface = Typeface.MONOSPACE
+        }
+        val btnTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            textSize = px(14.5f)
+            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+            textAlign = Paint.Align.CENTER
+        }
+
+        canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), bgPaint)
+
+        val pad = px(18f)
+        val newButtons = mutableListOf<Btn>()
+
+        fun drawBtn(rect: RectF, label: String, fill: Int, onClick: () -> Unit) {
+            val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = fill }
+            canvas.drawRoundRect(rect, px(22f), px(22f), p)
+            val ty = rect.centerY() - (btnTextPaint.descent() + btnTextPaint.ascent()) / 2f
+            canvas.drawText(label, rect.centerX(), ty, btnTextPaint)
+            newButtons += Btn(rect, label, fill, onClick)
+        }
+
+        var y = px(48f)
+        canvas.drawText("One", pad, y, titlePaint)
+        canvas.drawText("WIN", pad + titlePaint.measureText("One"), y, blueTitlePaint)
+
+        val closeRect = RectF(width - pad - px(122f), y - px(26f), width - pad, y + px(12f))
+        drawBtn(closeRect, "Back to Win10", 0xFF333336.toInt()) { hide() }
+        y += px(24f)
+
+        canvas.drawText(statusBanner, pad, y, mutedPaint)
+        y += px(18f)
+
+        if (confirmingReturn) {
+            val cRect = RectF(pad, y + px(40f), width - pad, y + px(270f))
+            canvas.drawRoundRect(cRect, px(24f), px(24f), cardPaint)
+            canvas.drawText("Return to One UI?", cRect.left + px(20f), cRect.top + px(42f), titlePaint)
+            canvas.drawText("Windows 10 Mobile will shut down cleanly", cRect.left + px(20f), cRect.top + px(74f), mutedPaint)
+            canvas.drawText("and Samsung One UI will restart.", cRect.left + px(20f), cRect.top + px(94f), mutedPaint)
+
+            drawBtn(
+                RectF(cRect.left + px(20f), cRect.top + px(125f), cRect.right - px(20f), cRect.top + px(173f)),
+                "Yes, Return to One UI",
+                0xFFC42B22.toInt(),
+            ) {
+                statusBanner = "Returning to One UI…"
+                confirmingReturn = false
+                render()
+                onConfirmReturnToOneUi()
+            }
+            drawBtn(
+                RectF(cRect.left + px(20f), cRect.top + px(185f), cRect.right - px(20f), cRect.top + px(231f)),
+                "Cancel",
+                0xFF333336.toInt(),
+            ) {
+                confirmingReturn = false
+                render()
+            }
+        } else {
+            val (batPct, batStatus, batTemp) = readBattery()
+            val cpuTemp = readCpuTemp()
+            val card1 = RectF(pad, y, width - pad, y + px(152f))
+            canvas.drawRoundRect(card1, px(22f), px(22f), cardPaint)
+            canvas.drawText("System Telemetry", card1.left + px(16f), card1.top + px(28f), hPaint)
+
+            val colW = (card1.width() - px(42f)) / 2f
+            val tTop1 = card1.top + px(40f)
+            val tH = px(46f)
+            fun drawTile(col: Int, row: Int, lbl: String, v: String) {
+                val tx = card1.left + px(16f) + col * (colW + px(10f))
+                val ty = tTop1 + row * (tH + px(8f))
+                canvas.drawRoundRect(RectF(tx, ty, tx + colW, ty + tH), px(12f), px(12f), tilePaint)
+                canvas.drawText(lbl, tx + px(10f), ty + px(16f), mutedPaint)
+                canvas.drawText(v, tx + px(10f), ty + px(37f), valPaint)
+            }
+            drawTile(0, 0, "CPU Temp", cpuTemp?.let { String.format(java.util.Locale.ROOT, "%.1f °C", it) } ?: "N/A")
+            drawTile(1, 0, "Battery Temp", batTemp?.let { String.format(java.util.Locale.ROOT, "%.1f °C", it) } ?: "N/A")
+            drawTile(0, 1, "Battery", if (batPct >= 0) "$batPct% ($batStatus)" else "N/A")
+            drawTile(1, 1, "Display", "${width}×${height} · ${refreshHz} Hz")
+            y = card1.bottom + px(12f)
+
+            val card2 = RectF(pad, y, width - pad, y + px(92f))
+            canvas.drawRoundRect(card2, px(22f), px(22f), cardPaint)
+            canvas.drawText("Display Brightness", card2.left + px(16f), card2.top + px(28f), hPaint)
+            val bW = (card2.width() - px(52f)) / 4f
+            val presets = intArrayOf(25, 50, 75, 100)
+            for (i in presets.indices) {
+                val bx = card2.left + px(16f) + i * (bW + px(6.5f))
+                val pct = presets[i]
+                drawBtn(RectF(bx, card2.top + px(40f), bx + bW, card2.top + px(78f)), "$pct%", 0xFF23272F.toInt()) {
+                    setBrightness(pct)
+                    statusBanner = "Brightness set to $pct%"
+                    render()
+                }
+            }
+            y = card2.bottom + px(12f)
+
+            val bottomReserve = px(82f)
+            val card3Bottom = (height - bottomReserve - px(12f)).coerceAtLeast(y + px(140f))
+            val card3 = RectF(pad, y, width - pad, card3Bottom)
+            canvas.drawRoundRect(card3, px(22f), px(22f), cardPaint)
+            canvas.drawText("Live Logs", card3.left + px(16f), card3.top + px(28f), hPaint)
+            drawBtn(
+                RectF(card3.right - px(96f), card3.top + px(8f), card3.right - px(12f), card3.top + px(36f)),
+                "Refresh",
+                0xFF23272F.toInt(),
+            ) { render() }
+
+            val lines = collectRecentLogs(18)
+            var ly = card3.top + px(54f)
+            val lineStep = px(14f)
+            for (ln in lines) {
+                if (ly > card3.bottom - px(10f)) break
+                val clipped = if (ln.length > 52) ln.substring(0, 52) + "…" else ln
+                canvas.drawText(clipped, card3.left + px(14f), ly, logPaint)
+                ly += lineStep
+            }
+
+            drawBtn(
+                RectF(pad, height - px(74f), width - pad, height - px(22f)),
+                "Return to One UI",
+                0xFF2F6FE0.toInt(),
+            ) {
+                confirmingReturn = true
+                render()
+            }
+        }
+
+        // Convert Android ARGB_8888 ints (little-endian = B,G,R,A bytes, exact format expected by Native.draw!)
+        bmp.getPixels(ints, 0, width, 0, 0, width, height)
+        buf.clear()
+        buf.asIntBuffer().put(ints)
+        val rc = Native.draw(nativeWin, buf, width * 4, width, height, 0, 0, width, height)
+
+        synchronized(buttons) {
+            buttons.clear()
+            buttons.addAll(newButtons)
+        }
+        rc >= 0
+    }.onFailure {
+        System.err.println("[OneWIN-Overlay] render() exception: $it")
+        it.printStackTrace()
+    }.getOrDefault(false)
 
     private fun collectRecentLogs(maxLines: Int): List<String> {
         val out = mutableListOf<String>()

@@ -212,13 +212,16 @@ kill -9 ${'$'}(pidof system_server 2>/dev/null) 2>/dev/null || true
 
 # Preserve live wlan0 IP + default route after system_server/ConnectivityService stops
 if [ -n "${'$'}WLAN_CIDR" ]; then
+    # Ask wpa_supplicant to stay associated if WifiService closed its client socket
+    /vendor/bin/wpa_cli -p /data/vendor/wifi/wpa/sockets -i wlan0 reconnect 2>/dev/null || true
     ip link set wlan0 up 2>/dev/null || true
     ip addr replace "${'$'}WLAN_CIDR" dev wlan0 2>/dev/null || true
     if [ -n "${'$'}WLAN_GW" ]; then
         ip route replace default via "${'$'}WLAN_GW" dev wlan0 2>/dev/null || true
         ip rule add pref 100 lookup main 2>/dev/null || true
     fi
-    echo "[OneWin10] Preserved wlan0 route: ${'$'}WLAN_CIDR via ${'$'}{WLAN_GW:-direct}"
+    PING_RES=${'$'}(ping -c 1 -W 2 8.8.8.8 >/dev/null 2>&1 && echo "ONLINE" || echo "OFFLINE")
+    echo "[OneWin10] Preserved wlan0 route: ${'$'}WLAN_CIDR via ${'$'}{WLAN_GW:-direct} (8.8.8.8: ${'$'}PING_RES)"
 fi
 
 # Disarm Samsung's 100s WatchdogSoftdog immediately & keep feeding it every 5s so the phone NEVER reboots mid-session
