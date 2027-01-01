@@ -245,6 +245,10 @@ class OneOsSystemDetailActivity : Activity() {
         addInfoRow(card2, "OneWIN Store & Apps", "Pre-installed inside Windows (127.0.0.1:8088) · Tap to install .appx / .xap") {
             showStoreDialog()
         }
+        card2.addView(divider())
+        addInfoRow(card2, "Last session logs", "View session.log, host.log & kernel.log from /data/local/tmp/onewin10") {
+            startActivity(Intent(this, OneOsBootProgressActivity::class.java).putExtra(OneOsBootProgressActivity.EXTRA_VIEW_ONLY, true))
+        }
         body.addView(card2)
 
         scroll.addView(body, MATCH_PARENT, WRAP_CONTENT)
@@ -390,7 +394,11 @@ class OneOsSystemDetailActivity : Activity() {
                 dialog.dismiss()
                 session.stop()
                 val res = OneOsTakeoverSwitcher.switchToWindows(this@OneOsSystemDetailActivity, w, sw, sh, hz)
-                Toast.makeText(this@OneOsSystemDetailActivity, res.message, Toast.LENGTH_LONG).show()
+                if (res.started) {
+                    startActivity(Intent(this@OneOsSystemDetailActivity, OneOsBootProgressActivity::class.java))
+                } else {
+                    Toast.makeText(this@OneOsSystemDetailActivity, res.message, Toast.LENGTH_LONG).show()
+                }
             }
         }, LinearLayout.LayoutParams(MATCH_PARENT, dp(52)))
         sheet.addView(Button(this).apply {

@@ -68,6 +68,11 @@
             android:screenOrientation="portrait"
             android:theme="@style/Settings" />
         <activity
+            android:name=".OneOsBootProgressActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:theme="@style/Settings" />
+        <activity
             android:name=".MainActivity"
             android:configChanges="orientation|screenSize|screenLayout|keyboard|keyboardHidden|navigation|touchscreen|uiMode|smallestScreenSize|density"
             android:exported="true"

@@ -91,13 +91,37 @@ object OneWin10TakeoverHost {
             }
         }
 
+        // Native SurfaceFlinger "OneWIN" control center overlay (zero crash, live temp, logs, brightness & confirmed Return to One UI)
+        val overlayUi = OneWin10OverlayUi(
+            width = width,
+            height = height,
+            refreshHz = refreshHz,
+            stageDir = File("/data/local/tmp/onewin10"),
+            onConfirmReturnToOneUi = {
+                sendLine("X")
+                runCatching { Thread.sleep(1500L) }
+                running.set(false)
+                exitLatch.countDown()
+            },
+        )
+
         // Start raw Linux evdev touch + hardware volume key readers
         val inputDevices = discoverInputDevices()
         println("[OneWin10Takeover] Discovered touch=${inputDevices.touchPath} (${inputDevices.maxX}x${inputDevices.maxY}), keys=${inputDevices.keyPaths}")
         inputDevices.touchPath?.let { path ->
             Thread({
                 readTouchLoop(path, inputDevices.minX, inputDevices.maxX, inputDevices.minY, inputDevices.maxY, width, height) { ms, fingers ->
-                    sendLine("T $ms ${fingers.size}" + fingers.joinToString("") { " $it" })
+                    if (overlayUi.visible) {
+                        // Route finger-up taps to the native OneWIN overlay instead of Windows
+                        for (f in fingers) {
+                            val parts = f.split(' ')
+                            if (parts.size == 4 && parts[1] == "u") {
+                                overlayUi.onTap(parts[2].toInt(), parts[3].toInt())
+                            }
+                        }
+                    } else {
+                        sendLine("T $ms ${fingers.size}" + fingers.joinToString("") { " $it" })
+                    }
                 }
             }, "onewin10-touch").apply {
                 isDaemon = true
@@ -281,9 +305,9 @@ object OneWin10TakeoverHost {
                                 }
                             }
                             line.startsWith("s A settings") -> {
-                                // "OneWIN" tile tapped inside Windows 10 Mobile -> open OneWIN Control Center (logs, temp, settings, Store & confirmed return)!
-                                println("[OneWin10Takeover] OneWIN tile tapped -> opening http://127.0.0.1:8088/ inside Windows")
-                                sendLine("r\t--no-console\tC:\\Programs\\W10M\\W10M.Browser\\browser.exe\thttp://127.0.0.1:8088/")
+                                // "OneWIN" tile tapped inside Windows 10 Mobile -> show native SurfaceFlinger OneWIN Control Center!
+                                println("[OneWin10Takeover] OneWIN tile tapped -> showing native OneWIN overlay")
+                                overlayUi.show()
                             }
                             line.startsWith("s W look") -> {
                                 runCatching { pushTelemetry(force = true) }
@@ -323,6 +347,7 @@ object OneWin10TakeoverHost {
         exitLatch.await()
 
         println("[OneWin10Takeover] Cleaning up SurfaceFlinger layer and audio")
+        overlayUi.release()
         storeServer?.stop()
         if (speakerHandle != 0L) runCatching { Speaker.close(speakerHandle) }
         val closeLatch = CountDownLatch(1)
@@ -566,31 +591,77 @@ object OneWin10TakeoverHost {
         "B $pct ${if (plugged) 1 else 0} ${if (charging) 1 else 0}"
     }.getOrNull()
 
-    /** Reads Wi-Fi / mobile interface state directly from Linux sysfs & `iw`/`wpa_cli` while One UI is stopped. */
+    /** Reads Wi-Fi / mobile interface state + full nearby Wi-Fi scan list from snapshot/wpa_cli. */
     private fun readNetworkAndWifi(seq: AtomicInteger): Pair<String, String> {
         val wlanUp = runCatching { File("/sys/class/net/wlan0/operstate").readText().trim() == "up" }.getOrDefault(false)
+        var connectedSsid = ""
+        var connectedRssi = -55
+        var connectedFreq = 5180
+
         if (wlanUp) {
-            var ssid = "Wi-Fi"
-            var rssi = -55
             runCatching {
-                val out = ProcessBuilder("/system/bin/sh", "-c", "iw dev wlan0 link 2>/dev/null || wpa_cli -i wlan0 status 2>/dev/null")
-                    .redirectErrorStream(true).start().inputStream.bufferedReader().readText()
-                Regex("(?m)^\\s*SSID:\\s*(.+)$").find(out)?.groupValues?.get(1)?.trim()?.takeIf { it.isNotEmpty() }?.let { ssid = it }
-                Regex("(?m)^ssid=(.+)$").find(out)?.groupValues?.get(1)?.trim()?.takeIf { it.isNotEmpty() }?.let { ssid = it }
-                Regex("signal:\\s*(-?\\d+)").find(out)?.groupValues?.get(1)?.toIntOrNull()?.let { rssi = it }
+                val stText = File("/data/local/tmp/onewin10/wifi_status.txt").takeIf { it.isFile }?.readText().orEmpty()
+                Regex("SSID:\\s*\"([^\"]+)\"").find(stText)?.groupValues?.get(1)?.takeIf { it.isNotBlank() }?.let { connectedSsid = it }
+                Regex("RSSI:\\s*(-?\\d+)").find(stText)?.groupValues?.get(1)?.toIntOrNull()?.let { connectedRssi = it }
+                Regex("Frequency:\\s*(\\d+)").find(stText)?.groupValues?.get(1)?.toIntOrNull()?.let { connectedFreq = it }
             }
-            val hex = ssid.toByteArray(Charsets.UTF_8).joinToString("") { "%02x".format(it) }
-            val n = "N wifi 0 1 wlan0 ${seq.get()}"
-            val w = "W 1 1 1 $rssi 5180 $hex"
-            return n to w
+            if (connectedSsid.isEmpty()) connectedSsid = "Wi-Fi"
+        }
+
+        // Parse nearby Wi-Fi scan results captured from `cmd wifi list-scan-results` before stopping zygote
+        val networks = LinkedHashMap<String, Triple<Int, Int, Int>>() // ssid -> (sec, rssi, freq)
+        if (wlanUp && connectedSsid.isNotEmpty()) {
+            networks[connectedSsid] = Triple(1, connectedRssi, connectedFreq)
+        }
+        runCatching {
+            val scanFile = File("/data/local/tmp/onewin10/wifi_scan.txt")
+            if (scanFile.isFile) {
+                val rx = Regex("^\\s*[0-9a-fA-F:]{17}\\s+(\\d+)\\s+(-?\\d+)\\S*\\s+\\S+\\s+(.*?)\\s+(\\[.+\\])\\s*$")
+                for (line in scanFile.readLines()) {
+                    val m = rx.find(line) ?: continue
+                    val freq = m.groupValues[1].toIntOrNull() ?: 2412
+                    val rssi = m.groupValues[2].toIntOrNull() ?: -75
+                    val ssid = m.groupValues[3].trim()
+                    val flags = m.groupValues[4]
+                    if (ssid.isEmpty()) continue
+                    val sec = when {
+                        flags.contains("EAP") -> 2
+                        flags.contains("WPA") || flags.contains("RSN") || flags.contains("WEP") -> 1
+                        else -> 0
+                    }
+                    val prev = networks[ssid]
+                    if (prev == null || rssi > prev.second) {
+                        networks[ssid] = Triple(sec, rssi, freq)
+                    }
+                }
+            }
+        }
+
+        val wifiLine = if (networks.isNotEmpty()) {
+            val sb = StringBuilder("W 1")
+            for ((ssid, info) in networks.entries.take(24)) {
+                val used = if (wlanUp && ssid == connectedSsid) 1 else 0
+                val hex = ssid.toByteArray(Charsets.UTF_8).joinToString("") { "%02x".format(it) }
+                sb.append(" $used ${info.first} ${info.second} ${info.third} $hex")
+            }
+            sb.toString()
+        } else if (wlanUp) {
+            val hex = connectedSsid.toByteArray(Charsets.UTF_8).joinToString("") { "%02x".format(it) }
+            "W 1 1 1 $connectedRssi $connectedFreq $hex"
+        } else {
+            "W 0"
+        }
+
+        if (wlanUp) {
+            return "N wifi 0 1 wlan0 ${seq.get()}" to wifiLine
         }
         val cellIface = listOf("rmnet_data0", "rmnet_data1", "rmnet0", "ccmni0").firstOrNull { iface ->
             runCatching { File("/sys/class/net/$iface/operstate").readText().trim() == "up" }.getOrDefault(false)
         }
         if (cellIface != null) {
-            return "N cell 1 1 $cellIface ${seq.get()}" to "W 0"
+            return "N cell 1 1 $cellIface ${seq.get()}" to wifiLine
         }
-        return "N none 0 0 - ${seq.get()}" to "W 0"
+        return "N none 0 0 - ${seq.get()}" to wifiLine
     }
 
     /** Reads Linux EV_KEY hardware events (Volume Up/Down) from `/dev/input/event*`. */

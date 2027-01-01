@@ -188,8 +188,12 @@ if [ "$refreshHz" -ge 90 ]; then
     settings put system min_refresh_rate "${refreshHz}.0" 2>/dev/null || true
 fi
 
-# Give the app 1 second to finish its UI toast before stopping One UI
-sleep 1
+# Snapshot Wi-Fi status and nearby networks while Android Wi-Fi service is still running
+cmd wifi status > "${'$'}STAGE/wifi_status.txt" 2>/dev/null || true
+cmd wifi list-scan-results > "${'$'}STAGE/wifi_scan.txt" 2>/dev/null || true
+
+# Give the app 1.2 seconds to show the live switch logs screen before stopping One UI
+sleep 1.2
 
 # 1. Stop One UI (zygote + system_server), keeping Linux kernel, SurfaceFlinger, audioserver, Wi-Fi, GPU & evdev alive
 echo "[OneWin10] Stopping One UI (zygote)..."
