@@ -149,11 +149,10 @@ restore_oneui() {
     for wd in ${'$'}WD_NODES; do
         [ -c "${'$'}wd" ] && printf 'V' > "${'$'}wd" 2>/dev/null || true
     done
-    # Clean up standalone wpa_supplicant & temporary policy routing rule before returning to One UI
-    if [ -f "${'$'}STAGE/wpa.pid" ]; then
-        kill -TERM ${'$'}(cat "${'$'}STAGE/wpa.pid" 2>/dev/null) 2>/dev/null || true
-    fi
-    rm -f "${'$'}STAGE/wpa.conf" "${'$'}STAGE/wpa.pid" 2>/dev/null || true
+    # Unfreeze Wi-Fi daemons & remove temporary policy routing rule before returning to One UI
+    for wp in ${'$'}FROZEN_WIFI_PIDS; do
+        kill -CONT "${'$'}wp" 2>/dev/null || true
+    done
     ip rule del pref 50 lookup main 2>/dev/null || true
     # Keep Windows drive accessible to the OneWin10 app after root session
     chown -R $appUid:$appUid "$filesDir/windows" 2>/dev/null || true
@@ -194,7 +193,7 @@ if [ "$refreshHz" -ge 90 ]; then
     settings put system min_refresh_rate "${refreshHz}.0" 2>/dev/null || true
 fi
 
-# Snapshot Wi-Fi status, nearby networks, IP, gateway & current SSID wpa.conf while Android Wi-Fi is still running
+# Snapshot Wi-Fi status, nearby networks, IP & gateway while Android Wi-Fi is still running
 cmd wifi status > "${'$'}STAGE/wifi_status.txt" 2>/dev/null || true
 cmd wifi list-scan-results > "${'$'}STAGE/wifi_scan.txt" 2>/dev/null || true
 WLAN_CIDR=${'$'}(ip -4 addr show wlan0 2>/dev/null | awk '/inet / {print ${'$'}2; exit}')
@@ -202,48 +201,15 @@ WLAN_GW=${'$'}(ip route show table all 2>/dev/null | awk '/default via / && /dev
 WLAN_SSID=${'$'}(awk -F'"' '/Wifi is connected to "/ {print ${'$'}2; exit}' "${'$'}STAGE/wifi_status.txt" 2>/dev/null)
 echo "[OneWin10] Saved wlan0 SSID=${'$'}{WLAN_SSID:-none} IP=${'$'}{WLAN_CIDR:-none} GW=${'$'}{WLAN_GW:-none}"
 
-# Build temporary 0600 wpa.conf for the currently connected Wi-Fi SSID (deleted immediately on exit)
-rm -f "${'$'}STAGE/wpa.conf" "${'$'}STAGE/wpa.pid" 2>/dev/null || true
-if [ -n "${'$'}WLAN_SSID" ] && [ -f /data/misc/apexdata/com.android.wifi/WifiConfigStore.xml ]; then
-    WLAN_PSK=${'$'}(awk -v target="${'$'}WLAN_SSID" '
-        /<WifiConfiguration>/ { m=0; psk="" }
-        /<string name="SSID">/ {
-            s=${'$'}0
-            sub(/.*<string name="SSID">/, "", s)
-            sub(/<\/string>.*/, "", s)
-            gsub(/&quot;/, "", s)
-            gsub(/&amp;/, "\\&", s)
-            gsub(/&lt;/, "<", s)
-            gsub(/&gt;/, ">", s)
-            gsub(/&apos;/, "\047", s)
-            if (s == target) m=1
-        }
-        m && /<string name="PreSharedKey">/ {
-            p=${'$'}0
-            sub(/.*<string name="PreSharedKey">/, "", p)
-            sub(/<\/string>.*/, "", p)
-            gsub(/&quot;/, "", p)
-            gsub(/&amp;/, "\\&", p)
-            gsub(/&lt;/, "<", p)
-            gsub(/&gt;/, ">", p)
-            gsub(/&apos;/, "\047", p)
-            psk=p
-        }
-        m && /<\/WifiConfiguration>/ { print psk; exit }
-    ' /data/misc/apexdata/com.android.wifi/WifiConfigStore.xml 2>/dev/null)
-    (
-        umask 077
-        printf 'ctrl_interface=/data/local/tmp/onewin10/wpa_ctrl\nupdate_config=0\nnetwork={\n\tssid="%s"\n' "${'$'}WLAN_SSID"
-        if [ -n "${'$'}WLAN_PSK" ]; then
-            printf '\tpsk="%s"\n\tkey_mgmt=WPA-PSK SAE\n' "${'$'}WLAN_PSK"
-        else
-            printf '\tkey_mgmt=NONE\n'
-        fi
-        printf '}\n'
-    ) > "${'$'}STAGE/wpa.conf"
-    chmod 600 "${'$'}STAGE/wpa.conf" 2>/dev/null || true
-    unset WLAN_PSK
-fi
+# Freeze Wi-Fi HAL / wificond / wpa_supplicant with SIGSTOP BEFORE stopping zygote so their
+# system_server linkToDeath callbacks CANNOT disassociate wlan0 or power down the Wi-Fi chip!
+FROZEN_WIFI_PIDS=""
+for svc in android.hardware.wifi-service vendor.samsung.hardware.wifi-service wificond wpa_supplicant; do
+    for wp in ${'$'}(pidof "${'$'}svc" 2>/dev/null); do
+        kill -STOP "${'$'}wp" 2>/dev/null && FROZEN_WIFI_PIDS="${'$'}FROZEN_WIFI_PIDS ${'$'}wp"
+    done
+done
+echo "[OneWin10] Froze Wi-Fi daemons (SIGSTOP): ${'$'}{FROZEN_WIFI_PIDS:-none}"
 
 # Give the app 1.2 seconds to show the live switch logs screen before stopping One UI
 sleep 1.2
@@ -260,24 +226,8 @@ while [ "${'$'}n" -lt 8 ]; do
 done
 kill -9 ${'$'}(pidof system_server 2>/dev/null) 2>/dev/null || true
 
-# Preserve live wlan0 link (re-associate via standalone wpa_supplicant if Android dropped wlan0 on zygote stop)
+# Preserve live wlan0 IP + default route after system_server stops (Wi-Fi link stays associated!)
 if [ -n "${'$'}WLAN_CIDR" ]; then
-    sleep 1.2
-    CARRIER=${'$'}(cat /sys/class/net/wlan0/carrier 2>/dev/null || echo "0")
-    if [ "${'$'}CARRIER" != "1" ] && [ -f "${'$'}STAGE/wpa.conf" ] && [ -x /vendor/bin/hw/wpa_supplicant ]; then
-        echo "[OneWin10] wlan0 carrier dropped (${'$'}CARRIER) after zygote stop -> reconnecting via standalone wpa_supplicant..."
-        pkill -9 wpa_supplicant 2>/dev/null || true
-        rm -rf "${'$'}STAGE/wpa_ctrl" 2>/dev/null || true
-        ip link set wlan0 up 2>/dev/null || true
-        /vendor/bin/hw/wpa_supplicant -B -i wlan0 -D nl80211 -c "${'$'}STAGE/wpa.conf" -P "${'$'}STAGE/wpa.pid" >/dev/null 2>&1 || true
-        w=0
-        while [ "${'$'}w" -lt 16 ]; do
-            CARRIER=${'$'}(cat /sys/class/net/wlan0/carrier 2>/dev/null || echo "0")
-            [ "${'$'}CARRIER" = "1" ] && break
-            sleep 0.5
-            w=${'$'}((w + 1))
-        done
-    fi
     ip link set wlan0 up 2>/dev/null || true
     ip addr replace "${'$'}WLAN_CIDR" dev wlan0 2>/dev/null || true
     if [ -n "${'$'}WLAN_GW" ]; then
@@ -305,17 +255,8 @@ done
         if [ "${'$'}(getprop init.svc.zygote 2>/dev/null)" = "running" ]; then
             setprop ctl.stop zygote 2>/dev/null || true
         fi
-        # Keep wlan0 associated, IP'd & routed in case wificond/netd drops it after zygote stops
+        # Keep wlan0 IP & default route pinned in case netd flushes them
         if [ -n "${'$'}WLAN_CIDR" ]; then
-            C_NOW=${'$'}(cat /sys/class/net/wlan0/carrier 2>/dev/null || echo "0")
-            if [ "${'$'}C_NOW" != "1" ] && [ -f "${'$'}STAGE/wpa.conf" ] && [ -x /vendor/bin/hw/wpa_supplicant ]; then
-                if [ ! -f "${'$'}STAGE/wpa.pid" ] || ! kill -0 ${'$'}(cat "${'$'}STAGE/wpa.pid" 2>/dev/null) 2>/dev/null; then
-                    pkill -9 wpa_supplicant 2>/dev/null || true
-                    rm -rf "${'$'}STAGE/wpa_ctrl" 2>/dev/null || true
-                    ip link set wlan0 up 2>/dev/null || true
-                    /vendor/bin/hw/wpa_supplicant -B -i wlan0 -D nl80211 -c "${'$'}STAGE/wpa.conf" -P "${'$'}STAGE/wpa.pid" >/dev/null 2>&1 || true
-                fi
-            fi
             ip addr replace "${'$'}WLAN_CIDR" dev wlan0 2>/dev/null || true
         fi
         if [ -n "${'$'}WLAN_GW" ]; then
