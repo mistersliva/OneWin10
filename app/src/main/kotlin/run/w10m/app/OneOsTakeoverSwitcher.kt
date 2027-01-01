@@ -239,10 +239,15 @@ echo -500 > "/proc/${'$'}KERNEL_PID/oom_score_adj" 2>/dev/null || true
 
 sleep 0.4
 
+# Pre-create OneWin10 Store shortcut inside Windows 10 Mobile (accessible in File Explorer & Edge/Browser+)
+mkdir -p "$drivePath/Data/Users/Public/Favorites" "$drivePath/Data/Users/Public/Documents" 2>/dev/null || true
+printf '[InternetShortcut]\r\nURL=http://127.0.0.1:8088/\r\n' > "$drivePath/Data/Users/Public/Favorites/OneWin10 Store.url" 2>/dev/null || true
+printf '<html><head><meta http-equiv="refresh" content="0;url=http://127.0.0.1:8088/"></head><body>Opening OneWin10 Store...</body></html>' > "$drivePath/Data/Users/Public/Documents/OneWin10 Store.html" 2>/dev/null || true
+
 # 3. Launch standalone SurfaceFlinger + evdev host in app_process64 (no zygote/system_server required)
 export CLASSPATH="$apkPath"
 export LD_LIBRARY_PATH="$libDir:/system/lib64:/vendor/lib64"
-/system/bin/app_process64 /system/bin run.w10m.app.OneWin10TakeoverHost "${'$'}SOCK" "$width" "$height" "$refreshHz" >"${'$'}STAGE/host.log" 2>&1 &
+/system/bin/app_process64 /system/bin run.w10m.app.OneWin10TakeoverHost "${'$'}SOCK" "$width" "$height" "$refreshHz" "$drivePath" >"${'$'}STAGE/host.log" 2>&1 &
 HOST_PID=${'$'}!
 renice -n -12 -p "${'$'}HOST_PID" 2>/dev/null || true
 echo -600 > "/proc/${'$'}HOST_PID/oom_score_adj" 2>/dev/null || true

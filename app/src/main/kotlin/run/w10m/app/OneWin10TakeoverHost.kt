@@ -51,6 +51,7 @@ object OneWin10TakeoverHost {
         val width = args[1].toIntOrNull()?.coerceIn(640, 3840) ?: 1080
         val height = args[2].toIntOrNull()?.coerceIn(800, 3840) ?: 2340
         val refreshHz = args[3].toIntOrNull()?.coerceIn(30, 240) ?: 120
+        val drivePath = args.getOrNull(4)
 
         println("[OneWin10Takeover] Starting SurfaceFlinger host: ${width}x${height} @ ${refreshHz}Hz socket=$socketName")
 
@@ -176,6 +177,22 @@ object OneWin10TakeoverHost {
                 runCatching { Thread.sleep(3000L) }
             }
         }, "onewin10-telemetry").apply { isDaemon = true }.start()
+
+        // Start built-in OneWin10 Store local server (http://127.0.0.1:8088) directly inside Windows 10 Mobile
+        val storeServer = drivePath?.let { path ->
+            OneWin10StoreServer(
+                driveRoot = File(path),
+                onTriggerInstall = {
+                    sendLine("r\t--no-console\t--system\tC:\\Programs\\W10M\\setup.exe\tinstall-queue")
+                },
+                onReturnToOneUi = {
+                    sendLine("X")
+                    runCatching { Thread.sleep(1500L) }
+                    running.set(false)
+                    exitLatch.countDown()
+                },
+            ).also { it.start(8088) }
+        }
 
         // Main pocketnt session socket loop
         val changed = Rect()
@@ -305,6 +322,7 @@ object OneWin10TakeoverHost {
         exitLatch.await()
 
         println("[OneWin10Takeover] Cleaning up SurfaceFlinger layer and audio")
+        storeServer?.stop()
         if (speakerHandle != 0L) runCatching { Speaker.close(speakerHandle) }
         val closeLatch = CountDownLatch(1)
         drawHandler.post {
