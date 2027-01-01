@@ -7,12 +7,13 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
 /**
- * 100% pure-Kotlin software SurfaceFlinger overlay UI for the in-Windows "OneWIN" control center.
+ * Native Windows 10 Mobile UWP-styled "OneWIN" Control Center.
  *
- * ZERO dependency on Android `Canvas`, `Paint`, `Typeface`, `Bitmap`, or `libhwui.so` (which
- * aborts with `Assertion failed: src == nullptr && gDefaultTypeface == nullptr` in standalone
- * `app_process64` without zygote font preloading). Renders directly into a little-endian BGRA
- * `ByteBuffer` and blits via the proven `Native.open(surface)` + `Native.draw(...)` EGL/AHB path.
+ * 100% pure-Kotlin software pixel-buffer renderer (zero Android Canvas/Paint/Typeface/libhwui,
+ * completely immune to standalone `app_process64` assertions). Styled in authentic Windows 10
+ * Mobile Dark Mode (`#000000` OLED, `#0078D7` accent, flat 0px Metro tiles, interactive drag
+ * brightness slider, live logs, Windows 10 ContentDialog confirmation, and Windows 10 Mobile
+ * bottom navigation bar with Back / Start / Close).
  */
 class OneWin10OverlayUi(
     private val width: Int,
@@ -31,6 +32,10 @@ class OneWin10OverlayUi(
         private set
 
     private var confirmingReturn = false
+    private var brightnessPct = 70
+    private var draggingSlider = false
+    private var sliderRect = RectI(0, 0, 0, 0)
+    private var lastSliderRenderMs = 0L
     private var statusBanner = "Store: http://127.0.0.1:8088"
     private val buttons = mutableListOf<Btn>()
 
@@ -38,6 +43,7 @@ class OneWin10OverlayUi(
         fun contains(x: Int, y: Int): Boolean = x in l..r && y in t..b
         val cx: Int get() = (l + r) / 2
         val cy: Int get() = (t + b) / 2
+        val w: Int get() = (r - l).coerceAtLeast(1)
     }
 
     private data class Btn(val rect: RectI, val label: String, val onClick: () -> Unit)
@@ -50,6 +56,8 @@ class OneWin10OverlayUi(
                 return
             }
             confirmingReturn = false
+            draggingSlider = false
+            brightnessPct = readBrightnessPct()
             if (nativeWin == 0L) createLayer()
             if (nativeWin == 0L) {
                 System.err.println("[OneWIN-Overlay] Cannot show: nativeWin == 0")
@@ -75,6 +83,7 @@ class OneWin10OverlayUi(
     fun hide() {
         visible = false
         confirmingReturn = false
+        draggingSlider = false
         setLayerVisible(false)
     }
 
@@ -102,14 +111,50 @@ class OneWin10OverlayUi(
         sc = null
     }
 
-    fun onTap(x: Int, y: Int) {
+    /** Handles raw touch down ('d'), move ('m'), and up ('u') for smooth slider dragging and button taps. */
+    fun onTouch(action: Char, x: Int, y: Int) {
         if (!visible) return
-        val hit = synchronized(buttons) {
-            buttons.firstOrNull { it.rect.contains(x, y) }
+        when (action) {
+            'd' -> {
+                if (!confirmingReturn && sliderRect.contains(x, y)) {
+                    draggingSlider = true
+                    updateSliderFromX(x, forceRender = true)
+                }
+            }
+            'm' -> {
+                if (draggingSlider) {
+                    updateSliderFromX(x, forceRender = false)
+                }
+            }
+            'u' -> {
+                if (draggingSlider) {
+                    draggingSlider = false
+                    updateSliderFromX(x, forceRender = true)
+                    return
+                }
+                val hit = synchronized(buttons) {
+                    buttons.firstOrNull { it.rect.contains(x, y) }
+                }
+                if (hit != null) {
+                    println("[OneWIN-Overlay] Button tapped: ${hit.label}")
+                    runCatching { hit.onClick.invoke() }.onFailure { it.printStackTrace() }
+                }
+            }
         }
-        if (hit != null) {
-            println("[OneWIN-Overlay] Button tapped: ${hit.label}")
-            runCatching { hit.onClick.invoke() }.onFailure { it.printStackTrace() }
+    }
+
+    private fun updateSliderFromX(x: Int, forceRender: Boolean) {
+        val sr = sliderRect
+        if (sr.w <= 1) return
+        val pct = (((x - sr.l) * 100f) / sr.w).toInt().coerceIn(5, 100)
+        if (pct != brightnessPct || forceRender) {
+            brightnessPct = pct
+            setBrightness(pct)
+            val now = System.currentTimeMillis()
+            if (forceRender || now - lastSliderRenderMs >= 32L) {
+                lastSliderRenderMs = now
+                render()
+            }
         }
     }
 
@@ -146,7 +191,7 @@ class OneWin10OverlayUi(
             nativeWin = win
             pixels = IntArray(width * height)
             pixelBuf = ByteBuffer.allocateDirect(width * height * 4).order(ByteOrder.LITTLE_ENDIAN)
-            println("[OneWIN-Overlay] Pure-software EGL/AHB overlay created (win=$win)")
+            println("[OneWIN-Overlay] Windows 10 Mobile UWP overlay created (win=$win)")
         }.onFailure {
             System.err.println("[OneWIN-Overlay] createLayer failed: $it")
             it.printStackTrace()
@@ -165,7 +210,7 @@ class OneWin10OverlayUi(
         }
     }
 
-    // ---- Pure software 2D rasterizer (0% libhwui / Typeface / Canvas) ----
+    // ---- Pure software Windows 10 Mobile Metro 2D rasterizer ----
 
     private fun fillRect(fb: IntArray, l: Int, t: Int, r: Int, b: Int, color: Int) {
         val x0 = l.coerceIn(0, width)
@@ -178,22 +223,21 @@ class OneWin10OverlayUi(
         }
     }
 
-    private fun fillRoundRect(fb: IntArray, l: Int, t: Int, r: Int, b: Int, radius: Int, color: Int) {
-        val rad = radius.coerceAtMost(((r - l) / 2).coerceAtMost((b - t) / 2)).coerceAtLeast(0)
-        if (rad <= 1) {
-            fillRect(fb, l, t, r, b, color)
-            return
-        }
-        // Center body
-        fillRect(fb, l, t + rad, r, b - rad, color)
-        // Top & bottom rounded strips
-        val r2 = rad * rad
-        for (dy in 0 until rad) {
-            val yOff = rad - 1 - dy
-            val dx = rad - kotlin.math.sqrt((r2 - yOff * yOff).toDouble()).toInt()
-            fillRect(fb, l + dx, t + dy, r - dx, t + dy + 1, color)
-            fillRect(fb, l + dx, b - 1 - dy, r - dx, b - dy, color)
-        }
+    private fun strokeRect(fb: IntArray, l: Int, t: Int, r: Int, b: Int, thick: Int, color: Int) {
+        fillRect(fb, l, t, r, t + thick, color)
+        fillRect(fb, l, b - thick, r, b, color)
+        fillRect(fb, l, t, l + thick, b, color)
+        fillRect(fb, r - thick, t, r, b, color)
+    }
+
+    private fun drawWinLogo(fb: IntArray, cx: Int, cy: Int, size: Int, color: Int) {
+        val half = size / 2
+        val gap = (size / 8).coerceAtLeast(2)
+        val cell = half - gap / 2
+        fillRect(fb, cx - half, cy - half, cx - half + cell, cy - half + cell, color)
+        fillRect(fb, cx + gap / 2, cy - half, cx + half, cy - half + cell, color)
+        fillRect(fb, cx - half, cy + gap / 2, cx - half + cell, cy + half, color)
+        fillRect(fb, cx + gap / 2, cy + gap / 2, cx + half, cy + half, color)
     }
 
     private fun textWidth(text: String, scale: Int): Int =
@@ -233,143 +277,198 @@ class OneWin10OverlayUi(
 
         val dp = width / 360f
         fun px(v: Float) = (v * dp).toInt()
-        val sTitle = (dp * 3.2f).toInt().coerceIn(4, 14)
-        val sHead = (dp * 1.9f).toInt().coerceIn(3, 9)
-        val sVal = (dp * 2.0f).toInt().coerceIn(3, 9)
-        val sBtn = (dp * 1.8f).toInt().coerceIn(3, 8)
-        val sSub = (dp * 1.45f).toInt().coerceIn(2, 6)
-        val sLog = (dp * 1.15f).toInt().coerceIn(2, 5)
+        val sTitle = (dp * 2.8f).toInt().coerceIn(4, 12)
+        val sHead = (dp * 1.65f).toInt().coerceIn(3, 8)
+        val sVal = (dp * 2.1f).toInt().coerceIn(3, 10)
+        val sBtn = (dp * 1.75f).toInt().coerceIn(3, 8)
+        val sSub = (dp * 1.35f).toInt().coerceIn(2, 6)
+        val sLog = (dp * 1.1f).toInt().coerceIn(2, 5)
 
-        val cBg = 0xFF090B10.toInt()
-        val cCard = 0xFF16181D.toInt()
-        val cTile = 0xFF232730.toInt()
-        val cBlue = 0xFF2F6FE0.toInt()
-        val cRed = 0xFFC42B22.toInt()
-        val cBtnDark = 0xFF31353E.toInt()
+        // Authentic Windows 10 Mobile Dark Mode palette
+        val cBlack = 0xFF000000.toInt()
+        val cChrome = 0xFF141414.toInt()
+        val cTile = 0xFF1B1B1B.toInt()
+        val cBorder = 0xFF2D2D2D.toInt()
+        val cAccent = 0xFF0078D7.toInt()
+        val cDanger = 0xFFC42B1C.toInt()
+        val cTrack = 0xFF4A4A4A.toInt()
         val cWhite = 0xFFFFFFFF.toInt()
-        val cMuted = 0xFFA2A8B4.toInt()
-        val cLog = 0xFFD2DCEB.toInt()
+        val cMuted = 0xFF9E9E9E.toInt()
+        val cLogText = 0xFFD4D4D4.toInt()
+        val borderPx = px(1f).coerceAtLeast(2)
 
-        java.util.Arrays.fill(fb, cBg)
+        java.util.Arrays.fill(fb, cBlack)
 
-        val pad = px(18f)
+        val pad = px(16f)
+        val navBarH = px(54f)
         val newButtons = mutableListOf<Btn>()
 
-        fun drawBtn(rect: RectI, label: String, fill: Int, onClick: () -> Unit) {
-            fillRoundRect(fb, rect.l, rect.t, rect.r, rect.b, px(20f), fill)
+        fun drawFlatBtn(rect: RectI, label: String, fill: Int, border: Int = 0, onClick: () -> Unit) {
+            fillRect(fb, rect.l, rect.t, rect.r, rect.b, fill)
+            if (border != 0) strokeRect(fb, rect.l, rect.t, rect.r, rect.b, borderPx, border)
             drawTextCentered(fb, label, rect, sBtn, cWhite)
             newButtons += Btn(rect, label, onClick)
         }
 
-        // Header
-        var y = px(44f)
-        drawText(fb, "One", pad, y, sTitle, cWhite)
-        drawText(fb, "WIN", pad + textWidth("One", sTitle) + sTitle, y, sTitle, cBlue)
+        // Top Windows 10 Mobile app bar
+        val headerTop = px(32f)
+        val headerH = px(50f)
+        fillRect(fb, 0, 0, width, headerTop + headerH, cChrome)
+        fillRect(fb, 0, headerTop + headerH - borderPx, width, headerTop + headerH, cAccent)
 
-        val closeRect = RectI(width - pad - px(132f), y - px(4f), width - pad, y + px(38f))
-        drawBtn(closeRect, "Back to Win10", cBtnDark) { hide() }
+        drawWinLogo(fb, pad + px(12f), headerTop + headerH / 2, px(20f), cAccent)
+        drawText(fb, "ONEWIN", pad + px(30f), headerTop + (headerH - 7 * sTitle) / 2, sTitle, cWhite)
 
-        y += 7 * sTitle + px(14f)
+        // Top-right Close (X) button
+        val closeBtn = RectI(width - pad - px(46f), headerTop + px(6f), width - pad, headerTop + headerH - px(8f))
+        drawFlatBtn(closeBtn, "X", cTile, cBorder) { hide() }
+
+        var y = headerTop + headerH + px(14f)
+
+        // Subtitle / Store bar
         drawText(fb, statusBanner, pad, y, sSub, cMuted)
-        y += 7 * sSub + px(18f)
+        y += 7 * sSub + px(14f)
 
+        val (batPct, batStatus, batTemp) = readBattery()
+        val cpuTemp = readCpuTemp()
+
+        // Section 1: Windows 10 Mobile Live Tiles (2x2 sharp Metro grid)
+        drawText(fb, "SYSTEM", pad, y, sHead, cAccent)
+        y += 7 * sHead + px(8f)
+
+        val gap = px(8f)
+        val tileW = (width - pad * 2 - gap) / 2
+        val tileH = px(62f)
+        fun drawMetroTile(col: Int, row: Int, lbl: String, value: String, accentBar: Boolean = false) {
+            val l = pad + col * (tileW + gap)
+            val t = y + row * (tileH + gap)
+            fillRect(fb, l, t, l + tileW, t + tileH, cTile)
+            strokeRect(fb, l, t, l + tileW, t + tileH, borderPx, cBorder)
+            if (accentBar) fillRect(fb, l, t, l + px(4f), t + tileH, cAccent)
+            drawText(fb, lbl, l + px(12f), t + px(10f), sSub, cMuted)
+            drawText(fb, value, l + px(12f), t + px(30f), sVal, cWhite)
+        }
+        drawMetroTile(0, 0, "CPU TEMP", cpuTemp?.let { String.format(java.util.Locale.ROOT, "%.1f C", it) } ?: "N/A", accentBar = true)
+        drawMetroTile(1, 0, "BATTERY TEMP", batTemp?.let { String.format(java.util.Locale.ROOT, "%.1f C", it) } ?: "N/A")
+        drawMetroTile(0, 1, "BATTERY", if (batPct >= 0) "$batPct% ${batStatus.uppercase()}".take(13) else "N/A")
+        drawMetroTile(1, 1, "DISPLAY", "${width}x${height} ${refreshHz}Hz")
+        y += tileH * 2 + gap + px(16f)
+
+        // Section 2: Interactive Windows 10 Mobile Brightness Slider
+        drawText(fb, "BRIGHTNESS", pad, y, sHead, cAccent)
+        val pctLabel = "$brightnessPct%"
+        drawText(fb, pctLabel, width - pad - textWidth(pctLabel, sHead), y, sHead, cWhite)
+        y += 7 * sHead + px(10f)
+
+        val sliderBox = RectI(pad, y, width - pad, y + px(48f))
+        fillRect(fb, sliderBox.l, sliderBox.t, sliderBox.r, sliderBox.b, cTile)
+        strokeRect(fb, sliderBox.l, sliderBox.t, sliderBox.r, sliderBox.b, borderPx, cBorder)
+
+        val trackPad = px(16f)
+        val trackL = sliderBox.l + trackPad
+        val trackR = sliderBox.r - trackPad
+        val trackY = sliderBox.cy
+        val trackH = px(5f).coerceAtLeast(4)
+        val frac = ((brightnessPct - 5).coerceIn(0, 95)) / 95f
+        val thumbX = trackL + ((trackR - trackL) * frac).toInt()
+
+        // Track background + Windows 10 Accent fill
+        fillRect(fb, trackL, trackY - trackH / 2, trackR, trackY + trackH / 2, cTrack)
+        fillRect(fb, trackL, trackY - trackH / 2, thumbX, trackY + trackH / 2, cAccent)
+        // Classic Windows 10 Mobile vertical rectangular slider thumb
+        val thumbW = px(12f)
+        val thumbH = px(28f)
+        fillRect(fb, thumbX - thumbW / 2, trackY - thumbH / 2, thumbX + thumbW / 2, trackY + thumbH / 2, cWhite)
+        strokeRect(fb, thumbX - thumbW / 2, trackY - thumbH / 2, thumbX + thumbW / 2, trackY + thumbH / 2, borderPx, cAccent)
+
+        // Generous touch hit area for the slider
+        sliderRect = RectI(trackL - px(10f), sliderBox.t - px(8f), trackR + px(10f), sliderBox.b + px(8f))
+        y = sliderBox.b + px(16f)
+
+        // Section 3: Live Logs
+        drawText(fb, "SYSTEM LOGS", pad, y, sHead, cAccent)
+        val refreshRect = RectI(width - pad - px(90f), y - px(6f), width - pad, y + px(24f))
+        drawFlatBtn(refreshRect, "REFRESH", cTile, cBorder) { render() }
+        y += 7 * sHead + px(12f)
+
+        val returnBtnH = px(48f)
+        val returnBtnTop = height - navBarH - px(14f) - returnBtnH
+        val logBottom = (returnBtnTop - px(14f)).coerceAtLeast(y + px(90f))
+
+        fillRect(fb, pad, y, width - pad, logBottom, 0xFF0C0C0C.toInt())
+        strokeRect(fb, pad, y, width - pad, logBottom, borderPx, cBorder)
+
+        val lines = collectRecentLogs(20)
+        var ly = y + px(10f)
+        val lineStep = 7 * sLog + px(5f)
+        val maxChars = ((width - pad * 2 - px(20f)) / (6 * sLog)).coerceAtLeast(24)
+        for (ln in lines) {
+            if (ly + 7 * sLog > logBottom - px(8f)) break
+            val clipped = if (ln.length > maxChars) ln.substring(0, maxChars - 2) + ".." else ln
+            drawText(fb, clipped, pad + px(10f), ly, sLog, cLogText)
+            ly += lineStep
+        }
+
+        // Action button: Return to One UI (opens Windows 10 Mobile ContentDialog confirmation)
+        drawFlatBtn(
+            RectI(pad, returnBtnTop, width - pad, returnBtnTop + returnBtnH),
+            "RETURN TO ONE UI",
+            cAccent,
+        ) {
+            confirmingReturn = true
+            render()
+        }
+
+        // Windows 10 Mobile Bottom Navigation Bar (Back <- | Start WinLogo | Close X)
+        val navTop = height - navBarH
+        fillRect(fb, 0, navTop, width, height, cChrome)
+        fillRect(fb, 0, navTop, width, navTop + borderPx, cBorder)
+
+        val third = width / 3
+        val backNav = RectI(0, navTop, third, height)
+        val startNav = RectI(third, navTop, third * 2, height)
+        val closeNav = RectI(third * 2, navTop, width, height)
+
+        drawTextCentered(fb, "<- BACK", backNav, sSub + 1, cWhite)
+        drawWinLogo(fb, startNav.cx, startNav.cy, px(22f), cWhite)
+        drawTextCentered(fb, "CLOSE", closeNav, sSub + 1, cMuted)
+
+        if (!confirmingReturn) {
+            newButtons += Btn(backNav, "Back") { hide() }
+            newButtons += Btn(startNav, "Start") { hide() }
+            newButtons += Btn(closeNav, "Close") { hide() }
+        }
+
+        // Windows 10 Mobile ContentDialog modal for Return to One UI confirmation
         if (confirmingReturn) {
-            val cRect = RectI(pad, y + px(36f), width - pad, y + px(270f))
-            fillRoundRect(fb, cRect.l, cRect.t, cRect.r, cRect.b, px(24f), cCard)
-            drawText(fb, "Return to One UI?", cRect.l + px(20f), cRect.t + px(24f), sHead + 1, cWhite)
-            drawText(fb, "Windows 10 Mobile will shut down", cRect.l + px(20f), cRect.t + px(62f), sSub, cMuted)
-            drawText(fb, "and Samsung One UI will restart.", cRect.l + px(20f), cRect.t + px(84f), sSub, cMuted)
+            newButtons.clear()
+            // Dim background slightly by drawing a solid Windows 10 Mobile modal dialog over center
+            val dlgL = pad + px(8f)
+            val dlgR = width - pad - px(8f)
+            val dlgH = px(210f)
+            val dlgT = (height - dlgH) / 2
+            val dlgB = dlgT + dlgH
 
-            drawBtn(
-                RectI(cRect.l + px(20f), cRect.t + px(120f), cRect.r - px(20f), cRect.t + px(170f)),
-                "Yes, Return to One UI",
-                cRed,
-            ) {
+            fillRect(fb, dlgL, dlgT, dlgR, dlgB, cChrome)
+            strokeRect(fb, dlgL, dlgT, dlgR, dlgB, px(2f).coerceAtLeast(3), cAccent)
+
+            drawText(fb, "Return to One UI?", dlgL + px(20f), dlgT + px(22f), sHead + 1, cWhite)
+            drawText(fb, "Windows 10 Mobile will shut down", dlgL + px(20f), dlgT + px(62f), sSub, cMuted)
+            drawText(fb, "and Samsung One UI will restart.", dlgL + px(20f), dlgT + px(84f), sSub, cMuted)
+
+            val btnGap = px(10f)
+            val btnW = (dlgR - dlgL - px(40f) - btnGap) / 2
+            val btnT = dlgB - px(64f)
+            val btnB = dlgB - px(18f)
+
+            drawFlatBtn(RectI(dlgL + px(20f), btnT, dlgL + px(20f) + btnW, btnB), "YES, RETURN", cDanger) {
                 statusBanner = "Returning to One UI..."
                 confirmingReturn = false
                 render()
                 onConfirmReturnToOneUi()
             }
-            drawBtn(
-                RectI(cRect.l + px(20f), cRect.t + px(184f), cRect.r - px(20f), cRect.t + px(234f)),
-                "Cancel",
-                cBtnDark,
-            ) {
+            drawFlatBtn(RectI(dlgL + px(20f) + btnW + btnGap, btnT, dlgR - px(20f), btnB), "CANCEL", cTile, cBorder) {
                 confirmingReturn = false
-                render()
-            }
-        } else {
-            val (batPct, batStatus, batTemp) = readBattery()
-            val cpuTemp = readCpuTemp()
-
-            // Card 1: Telemetry
-            val card1 = RectI(pad, y, width - pad, y + px(158f))
-            fillRoundRect(fb, card1.l, card1.t, card1.r, card1.b, px(22f), cCard)
-            drawText(fb, "System Telemetry", card1.l + px(16f), card1.t + px(14f), sHead, cWhite)
-
-            val colW = (card1.r - card1.l - px(42f)) / 2
-            val tTop1 = card1.t + px(42f)
-            val tH = px(48f)
-            fun drawTile(col: Int, row: Int, lbl: String, v: String) {
-                val tx = card1.l + px(16f) + col * (colW + px(10f))
-                val ty = tTop1 + row * (tH + px(8f))
-                fillRoundRect(fb, tx, ty, tx + colW, ty + tH, px(12f), cTile)
-                drawText(fb, lbl, tx + px(10f), ty + px(8f), sSub, cMuted)
-                drawText(fb, v, tx + px(10f), ty + px(25f), sVal, cWhite)
-            }
-            drawTile(0, 0, "CPU Temp", cpuTemp?.let { String.format(java.util.Locale.ROOT, "%.1f C", it) } ?: "N/A")
-            drawTile(1, 0, "Battery Temp", batTemp?.let { String.format(java.util.Locale.ROOT, "%.1f C", it) } ?: "N/A")
-            drawTile(0, 1, "Battery", if (batPct >= 0) "$batPct% $batStatus".take(14) else "N/A")
-            drawTile(1, 1, "Display", "${width}x${height} ${refreshHz}Hz")
-            y = card1.b + px(12f)
-
-            // Card 2: Brightness
-            val card2 = RectI(pad, y, width - pad, y + px(96f))
-            fillRoundRect(fb, card2.l, card2.t, card2.r, card2.b, px(22f), cCard)
-            drawText(fb, "Display Brightness", card2.l + px(16f), card2.t + px(14f), sHead, cWhite)
-            val bW = (card2.r - card2.l - px(52f)) / 4
-            val presets = intArrayOf(25, 50, 75, 100)
-            for (i in presets.indices) {
-                val bx = card2.l + px(16f) + i * (bW + px(6.5f))
-                val pct = presets[i]
-                drawBtn(RectI(bx, card2.t + px(42f), bx + bW, card2.t + px(82f)), "$pct%", cTile) {
-                    setBrightness(pct)
-                    statusBanner = "Brightness set to $pct%"
-                    render()
-                }
-            }
-            y = card2.b + px(12f)
-
-            // Card 3: Live Logs
-            val bottomReserve = px(84f)
-            val card3Bottom = (height - bottomReserve - px(12f)).coerceAtLeast(y + px(140f))
-            val card3 = RectI(pad, y, width - pad, card3Bottom)
-            fillRoundRect(fb, card3.l, card3.t, card3.r, card3.b, px(22f), cCard)
-            drawText(fb, "Live Logs", card3.l + px(16f), card3.t + px(14f), sHead, cWhite)
-            drawBtn(
-                RectI(card3.r - px(96f), card3.t + px(8f), card3.r - px(12f), card3.t + px(38f)),
-                "Refresh",
-                cTile,
-            ) { render() }
-
-            val lines = collectRecentLogs(20)
-            var ly = card3.t + px(48f)
-            val lineStep = 7 * sLog + px(5f)
-            val maxChars = ((card3.r - card3.l - px(28f)) / (6 * sLog)).coerceAtLeast(24)
-            for (ln in lines) {
-                if (ly + 7 * sLog > card3.b - px(10f)) break
-                val clipped = if (ln.length > maxChars) ln.substring(0, maxChars - 2) + ".." else ln
-                drawText(fb, clipped, card3.l + px(14f), ly, sLog, cLog)
-                ly += lineStep
-            }
-
-            // Bottom Primary CTA: Return to One UI (2-step confirmation)
-            drawBtn(
-                RectI(pad, height - px(74f), width - pad, height - px(20f)),
-                "Return to One UI",
-                cBlue,
-            ) {
-                confirmingReturn = true
                 render()
             }
         }
@@ -422,21 +521,31 @@ class OneWin10OverlayUi(
         best
     }.getOrNull()
 
+    private fun backlightDir(): File? {
+        val dirs = listOf(
+            File("/sys/class/backlight/panel0-backlight"),
+            File("/sys/class/backlight/panel"),
+            File("/sys/class/leds/lcd-backlight"),
+        ) + (File("/sys/class/backlight").listFiles()?.toList().orEmpty())
+        return dirs.firstOrNull { File(it, "brightness").isFile }
+    }
+
+    private fun readBrightnessPct(): Int = runCatching {
+        val dir = backlightDir() ?: return 70
+        val cur = File(dir, "brightness").readText().trim().toInt()
+        val max = runCatching { File(dir, "max_brightness").readText().trim().toInt() }.getOrDefault(255).coerceAtLeast(1)
+        ((cur * 100) / max).coerceIn(5, 100)
+    }.getOrDefault(70)
+
     private fun setBrightness(pct: Int) {
         runCatching {
-            val dirs = listOf(
-                File("/sys/class/backlight/panel0-backlight"),
-                File("/sys/class/backlight/panel"),
-                File("/sys/class/leds/lcd-backlight"),
-            ) + (File("/sys/class/backlight").listFiles()?.toList().orEmpty())
-            val dir = dirs.firstOrNull { File(it, "brightness").isFile } ?: return
+            val dir = backlightDir() ?: return
             val max = runCatching { File(dir, "max_brightness").readText().trim().toInt() }.getOrDefault(255).coerceAtLeast(1)
             File(dir, "brightness").writeText("${(max * pct / 100).coerceIn(1, max)}\n")
         }
     }
 
     companion object {
-        // Minimal 5x7 ASCII bitmap font (each IntArray has 7 rows, 5 LSB bits per row)
         private val EMPTY = intArrayOf(0, 0, 0, 0, 0, 0, 0)
         private val FONT: Map<Char, IntArray> = mapOf(
             ' ' to intArrayOf(0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00),

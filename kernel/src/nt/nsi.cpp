@@ -16,6 +16,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cstdlib>
 #include <cstring>
 #include <mutex>
 #include <thread>
@@ -81,6 +82,13 @@ void find_gateway(std::vector<Interface>& all) {
         }
     }
     ::close(nl);
+    // Fallback in OneWin10 takeover mode if RTM_GETROUTE did not return RTA_GATEWAY
+    if (!out->gateway4) {
+        if (const char* gw = ::getenv("ONEWIN10_DNS_SERVER"); gw && *gw) {
+            in_addr addr{};
+            if (inet_pton(AF_INET, gw, &addr) == 1) out->gateway4 = addr.s_addr;
+        }
+    }
 }
 
 u8 prefix_of(const sockaddr* mask) {
@@ -203,6 +211,15 @@ std::vector<Interface> interfaces(bool every) {
     for (Interface& i : all) {
         i.internet = validated != 0;
         if (i.fixed == 71 && !every && wifi_down()) i.up = i.gateway = false, i.gateway4 = 0, i.addresses.clear();
+    }
+    static std::atomic<int> nsi_logs{0};
+    if (!every && nsi_logs.fetch_add(1) < 8) {
+        for (const auto& i : all) {
+            if (i.type == 24) continue;
+            logf("[nsi] kind=%s val=%d name=%s | iface=%s type=%u up=%d gw=%d gw4=%08x inet=%d addrs=%zu apart=%d",
+                 kind, validated, name, i.name.c_str(), i.type, i.up ? 1 : 0, i.gateway ? 1 : 0, i.gateway4,
+                 i.internet ? 1 : 0, i.addresses.size(), wifi_apart() ? 1 : 0);
+        }
     }
     return all;
 }

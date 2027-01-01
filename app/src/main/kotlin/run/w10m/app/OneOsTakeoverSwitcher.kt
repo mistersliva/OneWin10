@@ -232,6 +232,7 @@ for wd in ${'$'}WD_NODES; do
     [ -c "${'$'}wd" ] && printf 'V' > "${'$'}wd" 2>/dev/null || true
 done
 (
+    TICK=0
     while true; do
         for wd in ${'$'}WD_NODES; do
             [ -c "${'$'}wd" ] && printf '1' > "${'$'}wd" 2>/dev/null || true
@@ -244,6 +245,13 @@ done
         if [ -n "${'$'}WLAN_GW" ]; then
             ip route replace default via "${'$'}WLAN_GW" dev wlan0 table main 2>/dev/null || true
             ip rule show 2>/dev/null | grep -q "^50:" || ip rule add pref 50 from all lookup main 2>/dev/null || true
+        fi
+        TICK=${'$'}((TICK + 1))
+        if [ "${'$'}TICK" -eq 2 ]; then
+            C10=${'$'}(cat /sys/class/net/wlan0/carrier 2>/dev/null || echo "?")
+            IP10=${'$'}(ip -4 addr show wlan0 2>/dev/null | awk '/inet / {print ${'$'}2; exit}')
+            P10=${'$'}(ping -c 1 -W 2 8.8.8.8 >/dev/null 2>&1 && echo "ONLINE" || echo "OFFLINE")
+            echo "[OneWin10] 10s net check: carrier=${'$'}C10 ip=${'$'}{IP10:-none} 8.8.8.8=${'$'}P10" >> "${'$'}STAGE/session.log"
         fi
         sleep 5
     done

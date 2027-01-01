@@ -112,11 +112,11 @@ object OneWin10TakeoverHost {
             Thread({
                 readTouchLoop(path, inputDevices.minX, inputDevices.maxX, inputDevices.minY, inputDevices.maxY, width, height) { ms, fingers ->
                     if (overlayUi.visible) {
-                        // Route finger-up taps to the native OneWIN overlay instead of Windows
+                        // Route touch down/move/up to OneWIN overlay for smooth brightness slider + buttons
                         for (f in fingers) {
                             val parts = f.split(' ')
-                            if (parts.size == 4 && parts[1] == "u") {
-                                overlayUi.onTap(parts[2].toInt(), parts[3].toInt())
+                            if (parts.size == 4 && parts[1].length == 1) {
+                                overlayUi.onTouch(parts[1][0], parts[2].toInt(), parts[3].toInt())
                             }
                         }
                     } else {
