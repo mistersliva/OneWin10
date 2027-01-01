@@ -1,0 +1,79 @@
+description = "What Start and the built-in apps need, without servicing, telemetry or extra locales"
+extends = "full.toml"
+servicing = false
+
+[[drop]]
+packages = ["Microsoft.Shell.Docking*", "Microsoft.MS_DOCKING.*"]
+reason = "Continuum needs a second display"
+
+[[drop]]
+packages = ["Microsoft.MS_RETAILDEMOCONTENT_*"]
+reason = "retail demo"
+
+[[drop]]
+packages = ["Microsoft.Speech.Data_Lang_*", "Microsoft.MS_SPATIALSOUND_FILTERDATA.*"]
+reason = "speech models and spatial sound filters"
+
+[[drop]]
+packages = ["Microsoft.Input.mtf_Lang_*-SA", "Microsoft.Input.mtf_Lang_ja-*", "Microsoft.Input.mtf_Lang_ko-*", "Microsoft.Input.mtf_Lang_ru-*", "Microsoft.Input.mtf_Lang_zh-HK", "Microsoft.Input.mtf_Lang_zh-TW"]
+reason = "keyboards other than en-US and zh-CN"
+
+[[drop]]
+# VideoSinkOTA.dll, in RELEASE_TEST.MSN.MainOS and VideoSinkOTA_Internal.guest, has to stay: Media Foundation's video renderer
+# loads it before it shows a video, and a program that does not find it ends with 0x505. Windows' own Camera did.
+packages = ["Microsoft.RELEASE_TEST.MSN.EFIESP", "Microsoft.Debugger.PerfMon.guest", "Microsoft.Diagnostics.SystemInfo.guest"]
+files = ['Windows\System32\SBCPUpdatePolicy.dat']
+reason = "pictures and policy of the boot loader, tools with a user interface"
+
+[[drop]]
+packages = ["Microsoft.Phone.OneDrive.BaseApp.guest", "Microsoft.Flighting.Microsoft.WindowsFeedbackHub.guest"]
+reason = "OneDrive and Feedback Hub: useless without Microsoft's servers"
+
+[[drop]]
+files = [
+    'Windows\System32\drivers\*',
+    'Windows\SysArm32\drivers\*',
+    'Windows\System32\ntoskrnl.exe',
+    'Windows\System32\hal.dll',
+    'Windows\System32\win32k*.sys',
+    'Windows\SysArm32\win32k*.sys',
+    'Windows\System32\cdd.dll',
+    'Windows\System32\kd.dll',
+    'Windows\System32\kdnet.dll',
+    'Windows\System32\kdstub.dll',
+    'Windows\Sys*32\bootvid.dll',
+    'Windows\Sys*32\pshed.dll',
+    'Windows\Boot\*',
+    'Windows\INF\*',
+]
+keys = ['SYSTEM\DriverDatabase*', 'SOFTWARE\Microsoft\Windows\CurrentVersion\Setup\PnpLockdownFiles*']
+except = [
+    '*\drivers\etc\*',
+    'Windows\System32\win32kbase.sys', # PocketNT maps it: its DirectComposition half makes the batches for dwm
+]
+reason = "NT kernel, win32k, drivers and their database: PocketNT takes their place"
+
+[[drop]]
+files = ['Windows\servicing\*', 'Windows\ImageUpdate\*', 'Windows\Migrators\*', 'Windows\SysWOW64\*']
+reason = "servicing stack (with its x86 half) and migration after updates: this system is never updated"
+
+[[drop]]
+files = ['Windows\System32\diagtrack*.dll', 'Windows\System32\utc*']
+reason = "telemetry"
+
+[[drop]]
+files = ['Windows\OCR\*', 'Windows\Sys*32\hwr*']
+except = [
+    '*\HWRPanel.dll',     # ShellChrome.dll loads res://HwrPanel!WritingPanel.uix
+    '*\HWRFramework.dll', # HWRPanel.dll creates two COM classes that are in it
+]
+reason = "text recognition in pictures, handwriting (the recognisers; the panel for it is part of the shell)"
+
+[[drop]]
+files = ['Programs\CommonFiles\Sounds\Ring*.wma', 'Programs\CommonFiles\Sounds\Alarm-*.wma']
+except = ['*\Ring01.wma', '*\Alarm-01.wma']
+reason = "ringtones other than the default ones"
+
+[[drop]]
+files = ['Windows\System32\NL7*0404.dll', 'Windows\System32\NL7*0011.dll']
+reason = "word breakers for Traditional Chinese and Japanese"

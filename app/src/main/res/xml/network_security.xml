@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Everything is encrypted as by default, but for the one question of Internet.kt, which Windows asks without encryption, too. -->
+<network-security-config>
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">www.msftconnecttest.com</domain>
+    </domain-config>
+</network-security-config>

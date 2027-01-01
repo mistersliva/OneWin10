@@ -1,0 +1,5 @@
+<!-- The four parts of a window. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="32dp" android:height="32dp" android:viewportWidth="32" android:viewportHeight="32">
+    <path android:strokeColor="#FF000000" android:strokeWidth="2" android:pathData="M4,4H14.5V14.5H4zM17.5,4H28V14.5H17.5zM4,17.5H14.5V28H4zM17.5,17.5H28V28H17.5z" />
+</vector>

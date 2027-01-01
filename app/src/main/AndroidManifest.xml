@@ -1,0 +1,220 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Which network Windows is on, and when it changes. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
+    <!-- Android gives the names of Wi-Fi networks to no app without these. Asked for when the user looks at the networks in Windows. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-feature android:name="android.hardware.wifi" android:required="false" />
+    <uses-feature android:name="android.hardware.location" android:required="false" />
+    <uses-feature android:name="android.hardware.location.gps" android:required="false" />
+    <uses-feature android:name="android.hardware.location.network" android:required="false" />
+    <!-- Unpacking goes on with the screen off. -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Without a foreground service Android freezes or ends the app's processes when the user is elsewhere. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Asked for when a Windows program first wants the camera. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <!-- Asked for when a Windows program first records, as Camera does with a video. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- The phone's motor, for Windows and its programs. -->
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- In-app self-update opens the downloaded APK in Android's package installer. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-feature android:name="android.hardware.camera.any" android:required="false" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
+
+    <!-- The phone's apps, for Windows' list: Android tells an app of no others than those that it asks for here. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+    </queries>
+
+    <application
+        android:allowBackup="false"
+        android:icon="@drawable/ic_launcher"
+        android:label="@string/app_name"
+        android:networkSecurityConfig="@xml/network_security"
+        android:theme="@style/App">
+        <!-- OneOS-style dedicated Windows 10 Mobile launcher dashboard (only Windows 10 Mobile). -->
+        <activity
+            android:name=".OneOsDashboardActivity"
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:screenOrientation="portrait"
+            android:theme="@style/Settings">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- Long press on the launcher icon: opens Files, Installer, or Settings. -->
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+        </activity>
+        <activity
+            android:name=".MainActivity"
+            android:configChanges="orientation|screenSize|screenLayout|keyboard|keyboardHidden|navigation|touchscreen|uiMode|smallestScreenSize|density"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:screenOrientation="portrait" />
+        <!-- Windows as the home screen (Home.kt). Off, and so in nobody's way, until the user switches it on in the settings. -->
+        <activity-alias
+            android:name=".HomeScreen"
+            android:enabled="false"
+            android:exported="true"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.HOME" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity-alias>
+        <!-- Android's apps while Windows is not there to list them. -->
+        <activity
+            android:name=".AppsActivity"
+            android:exported="false"
+            android:label="@string/android_apps"
+            android:screenOrientation="portrait"
+            android:theme="@style/Settings"
+            android:taskAffinity="${applicationId}.apps" />
+        <!-- Settings in its own task so opening from the launcher shortcut leaves Windows' task untouched. -->
+        <activity
+            android:name=".SettingsActivity"
+            android:exported="false"
+            android:label="@string/settings_title"
+            android:screenOrientation="portrait"
+            android:theme="@style/Settings"
+            android:taskAffinity="${applicationId}.settings" />
+        <activity
+            android:name=".FilesActivity"
+            android:exported="false"
+            android:label="@string/files_title"
+            android:screenOrientation="portrait"
+            android:theme="@style/Settings"
+            android:taskAffinity="${applicationId}.files" />
+        <activity
+            android:name=".InstallActivity"
+            android:exported="true"
+            android:label="@string/installer_intent_label"
+            android:screenOrientation="portrait"
+            android:theme="@style/Settings"
+            android:taskAffinity="${applicationId}.install">
+            <!-- Open Windows app packages by MIME type from Android file managers / browsers. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="content" />
+                <data android:scheme="file" />
+                <data android:mimeType="application/vnd.ms-appx" />
+                <data android:mimeType="application/vnd.ms-appx.bundle" />
+                <data android:mimeType="application/vnd.ms-msix" />
+                <data android:mimeType="application/vnd.ms-msix.bundle" />
+                <data android:mimeType="application/appx" />
+                <data android:mimeType="application/appxbundle" />
+                <data android:mimeType="application/msix" />
+                <data android:mimeType="application/msixbundle" />
+                <data android:mimeType="application/x-silverlight-app" />
+                <data android:mimeType="application/x-xap" />
+                <data android:mimeType="application/xap" />
+            </intent-filter>
+            <!-- Open Windows app packages by file extension when Android sends generic MIME type. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="content" />
+                <data android:scheme="file" />
+                <data android:host="*" />
+                <data android:mimeType="*/*" />
+                <data android:pathPattern=".*\\.appx" />
+                <data android:pathPattern=".*\\..*\\.appx" />
+                <data android:pathPattern=".*\\..*\\..*\\.appx" />
+                <data android:pathPattern=".*\\.APPX" />
+                <data android:pathPattern=".*\\.appxbundle" />
+                <data android:pathPattern=".*\\..*\\.appxbundle" />
+                <data android:pathPattern=".*\\..*\\..*\\.appxbundle" />
+                <data android:pathPattern=".*\\.APPXBUNDLE" />
+                <data android:pathPattern=".*\\.msix" />
+                <data android:pathPattern=".*\\..*\\.msix" />
+                <data android:pathPattern=".*\\..*\\..*\\.msix" />
+                <data android:pathPattern=".*\\.MSIX" />
+                <data android:pathPattern=".*\\.msixbundle" />
+                <data android:pathPattern=".*\\..*\\.msixbundle" />
+                <data android:pathPattern=".*\\..*\\..*\\.msixbundle" />
+                <data android:pathPattern=".*\\.MSIXBUNDLE" />
+                <data android:pathPattern=".*\\.xap" />
+                <data android:pathPattern=".*\\..*\\.xap" />
+                <data android:pathPattern=".*\\..*\\..*\\.xap" />
+                <data android:pathPattern=".*\\.XAP" />
+                <data android:pathPattern=".*\\.cer" />
+                <data android:pathPattern=".*\\..*\\.cer" />
+                <data android:pathPattern=".*\\.CER" />
+            </intent-filter>
+            <!-- Open Windows app packages when no MIME type is supplied on file:// URIs. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="file" />
+                <data android:scheme="content" />
+                <data android:host="*" />
+                <data android:pathPattern=".*\\.appx" />
+                <data android:pathPattern=".*\\.appxbundle" />
+                <data android:pathPattern=".*\\.msix" />
+                <data android:pathPattern=".*\\.msixbundle" />
+                <data android:pathPattern=".*\\.xap" />
+                <data android:pathPattern=".*\\.cer" />
+            </intent-filter>
+            <!-- Share any file or Windows package from any Android app directly to WinDroid. -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="*/*" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="*/*" />
+            </intent-filter>
+        </activity>
+        <provider
+            android:name=".UpdateFileProvider"
+            android:authorities="${applicationId}.updates"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+        <provider
+            android:name=".WindowsFileProvider"
+            android:authorities="${applicationId}.share"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+        <provider
+            android:name=".SharedFiles"
+            android:authorities="${applicationId}.files"
+            android:exported="true"
+            android:grantUriPermissions="true"
+            android:permission="android.permission.MANAGE_DOCUMENTS">
+            <intent-filter>
+                <action android:name="android.content.action.DOCUMENTS_PROVIDER" />
+            </intent-filter>
+        </provider>
+        <service
+            android:name=".SessionService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Runs the user's Windows programs, which would lose their work if they ended" />
+        </service>
+    </application>
+</manifest>

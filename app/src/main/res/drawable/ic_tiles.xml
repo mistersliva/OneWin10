@@ -1,0 +1,5 @@
+<!-- The window of the launcher icon as the small symbol of the notification. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#FFFFFF" android:pathData="M2.2,4.9L9.4,4V11.1H2.2zM11.2,3.76L21.2,2.5V11.1H11.2zM2.2,12.9H9.4V20L2.2,19.1zM11.2,12.9H21.2V21.5L11.2,20.24z" />
+</vector>

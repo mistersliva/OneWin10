@@ -1,0 +1,858 @@
+description = "Retail-like 1440x2560 en-US phone with 16 GB or more, plus Microsoft's selfhost command line tools"
+servicing = true
+# Our own apps and what opens in them; they need developer mode. Without the line "includes" none of it is in the image.
+# own-apps.toml is work/build/w10m-apps/w10m-apps.toml, which apps/image.py makes: after a new build take it from there.
+# Developer mode itself is not for the image: on from the first start it lets Windows' installer take packages that it otherwise rejects
+# (06-provisioning.md, section 5). setup.exe switches it on after Windows' own apps, once, and only with apps of ours there.
+#
+# Wi-Fi is wifi.toml. It is left out here: with a kernel that cannot join a network the Wi-Fi page asks for a password that goes
+# nowhere. It goes in, as "wifi.toml" in this list, together with the kernel's part of it, and not before.
+includes = ["own-apps.toml"]
+user_hives = [
+    'Users\Default\NTUSER.DAT',
+    'Data\Users\Default\NTUSER.DAT', # BootPrep.exe's copy
+    'Data\Users\DefApps\NTUSER.DAT',
+    'Users\user\NTUSER.DAT', # where PocketNT's registry.cpp looks
+]
+
+[[select]]
+sections = ["BasePackages"]
+reason = "base system of every phone"
+
+[[select]]
+features = ["PRODUCTION_CORE"]
+reason = "OneCore base (mobilecore.prod); it is the same package in ReleasePackages(Production)"
+
+[[select]]
+sections = ["PrereleasePackages"]
+reason = "real Start menu and shell chrome (PRERELEASE_PROTECTED) instead of the REPLACEMENT group, which is not in this drop"
+
+[[select]]
+packages = ["Microsoft.RELEASE_TEST.MSN.*", "Microsoft.AVCore.VideoSinkOTA_Internal.guest"]
+reason = "this drop has only the Test side of ReleasePackages; RELEASE_PRODUCTION is missing"
+
+[[select]]
+features = ["16GBFeaturesOnData", "16GBFeaturesOnSystem"]
+reason = "store apps preinstalled on phones with 16 GB or more"
+
+[[select]]
+features = ["SKYPE", "COMMSMESSAGINGGLOBAL", "COMMSENHANCEMENTGLOBAL"]
+reason = "messaging variants for markets outside China"
+
+[[select]]
+features = ["NAVIGATIONBAR"]
+reason = "software navigation bar: there are no Back/Start/Search buttons"
+
+[[select]]
+features = ["DOCKING"]
+reason = "Continuum"
+
+[[select]]
+features = ["STANDARD_FEATURE_1", "OPTIMIZED_BOOT", "BOOTSEQUENCE_RETAIL", "SPATIALSOUND_FILTERDATA"]
+reason = "small features that retail images take"
+
+[[select]]
+features = ["RETAILDEMOCONTENT_EN-US", "RETAILDEMOCONTENT_NEUTRAL"]
+reason = "demo content for shops, part of retail images"
+
+[[select]]
+sections = ["SpeechPackages"]
+reason = "en-US speech"
+
+[[select]]
+sections = ["KeyboardPackages"]
+reason = "keyboards"
+
+[[select]]
+packages = ["Microsoft.MS_SELFHOST.MSN.*"]
+reason = "debugging: cmd, reg, sc, tlist, kill, tracelog, netsh, telnetd, ftpd…"
+
+[[select]]
+packages = ["Microsoft.Debugger.PerfMon.guest", "Microsoft.Diagnostics.SystemInfo.guest"]
+reason = "debugging: selfhost tools with a user interface"
+
+[[drop]]
+packages = ["*.EFIESP", "Microsoft.EFIESP.*", "microsoft.mobilecore.prod.efiesp", "microsoft.bcd.bootlog.*"]
+except = ["Microsoft.EFIESP.Production", "Microsoft.MS_BOOTSEQUENCE_RETAIL.EFIESP"]
+reason = "boot loader: a separate partition that a user-mode kernel never starts from"
+
+[[drop]]
+files = ['EFIESP\*']
+reason = "of the two packages that stay only the boot configuration (EFIESP\\efi\\Microsoft\\Boot\\BCD), which StorageSvc reads through bcd.dll"
+
+[[drop]]
+files = ['Windows\Sys*32\WinsockSec.exe', 'test\netlogctl.exe', 'Windows\System32\Migrators\DuMigrationProvisioner*']
+keys = [
+    'SOFTWARE\Microsoft\WPTaskScheduler\{877A577C-5C0D-443A-91B9-99C5D43804C9}', # WinsockSec
+    'SOFTWARE\Microsoft\WPTaskScheduler\{3F8515BB-B059-4171-95FA-C78E9A7D4617}', # NetLog: netlogctl.exe -start
+]
+reason = "test tools, and what an update of the system would provision again: started at every boot, they need conhost.exe, which no package has"
+
+[[drop]]
+packages = ["MSAsOEM.OEM_SELFHOST.MSI.*", "Microsoft.MS_DRIVERS_WDTFINFRA.*"]
+reason = "tools for Qualcomm test hardware and for driver tests"
+
+[[drop]]
+packages = ["Microsoft.RealWorld.DebugMenu.guest*"]
+reason = "cannot be registered: its DebugMenuPackMan.xml is in MSAsOEM.OEM_SELFHOST.MSI"
+
+[[drop]]
+packages = ["Microsoft.MS_CODEINTEGRITY_TEST.*", "Microsoft.MS_KD.*", "Microsoft.MS_DBGCHKDISABLE.*", "Microsoft.MS_DEDICATEDDUMPONEMMC.*", "Microsoft.MS_DUMPSIZE4G.*", "Microsoft.MS_ENABLE_OFFLINE_CRASH_DUMP.*", "Microsoft.MS_DISABLE_ABNORMAL_RESET.*", "Microsoft.MS_TEST_ENABLE_DISK_IDLE.*"]
+reason = "ntoskrnl's code integrity, kernel debugger and crash dumps: that kernel does not run here"
+
+[[drop]]
+packages = ["Microsoft.MS_ENABLE_UFP_MODE.*", "Microsoft.MS_SOCPRODTEST_HSTI.*"]
+reason = "flashing and hardware security tests in the factory"
+
+[[drop]]
+packages = ["Microsoft.Phone.Test.*", "Microsoft.Phone.Media.Exp.Apps.Calendar.Guest", "Microsoft.Test.SensorView.Guest", "Microsoft.Browser.BrowserTools.Guest", "Microsoft.CoreClr.Mscoreehelper.Guest"]
+reason = "test apps and hooks for Microsoft's own test runs"
+
+[[drop]]
+packages = ["Microsoft.Tools.FieldMedic*", "Microsoft.MS_FieldMedicCustomProfiles.*", "Microsoft.Tools.Feedback.Guest", "Microsoft.MS_SELFHOST_AUTOMATIC_DEVICE_CONFIGURATOR.*"]
+reason = "selfhost reporting and operator settings; need Microsoft's servers or a SIM"
+
+[[drop]]
+packages = ["Microsoft.Splash.*Debug.Guest", "Microsoft.Splash.ETW*", "Microsoft.Splash.WatchdogSelfhostImage.Guest", "Microsoft.MS_SELFHOST_PROTECTED.*"]
+reason = "selfhost boot pictures and the feedback tile on Start; the retail layout stays"
+
+[[directory]]
+paths = [
+    'Windows\Temp',
+    'Windows\System32\LogFiles',
+    'Windows\System32\winevt\Logs',
+    'Data\SystemData\Temp',
+    'Data\Users\Public',
+    'Data\Users\System',
+    'Data\Users\DefApps\AppData\Local\Temp',
+    'Data\Users\DefApps\AppData\LocalLow',
+    'Data\Users\DefApps\AppData\Roaming',
+    'Data\SharedData\ServiceProfiles\LocalService\AppData\Local\Temp',
+    'Data\SharedData\ServiceProfiles\NetworkService\AppData\Local\Temp',
+    'Data\ProgramData\Microsoft\Windows\AppRepository',
+]
+reason = "named by the registry (TEMP, ProfileList, ProgramData) but made by no package; the first boot does it on a phone"
+
+[[directory]]
+paths = ['EFIESP', 'DPP', 'MMOS']
+reason = "mount points of the phone's other partitions; AccountProvSvc sets their permissions and stops if one is missing"
+
+[[file]]
+package = "microsoft.mobilecore.updateos"
+paths = ['Windows\System32\dllhost.exe']
+reason = "COM surrogate: the registry has classes that run in one, and the main packages have only SysArm32's; same build, 10.0.15254.0"
+
+# BootPrep.exe (run by smss.exe, Session Manager\BootExecuteNoPnpSync) makes these three copies on the
+# first boot and then writes C:\Data\FirstBoot.Complete. Made here, nothing depends on it running.
+[[alias]]
+from = 'ProgramData'
+to = 'Data\ProgramData'
+reason = "as BootPrep.exe does; %ProgramData% is C:\\Data\\ProgramData"
+
+[[alias]]
+from = 'Users\Default'
+to = 'Data\Users\Default'
+reason = "as BootPrep.exe does"
+
+[[alias]]
+from = 'Windows\System32\config\SystemProfile'
+to = 'Data\Users\System'
+reason = "as BootPrep.exe does; profile of LocalSystem"
+
+# Not from Microsoft. New sources make a new checksum, which has to be changed here.
+# Only for a kernel with POCKETNT_GPU=1 for Start (since 0.5): one that is older takes this driver for
+# every program as soon as the file is there, dwm.exe among them, unless POCKETNT_GPU=0 says no.
+[[ours]]
+path = 'Windows\System32\pntd3d.dll' # the kernel and the app look for this name
+source = 'work/build/driver/pntd3d.dll'
+sha256 = '87922d5273b84f71b4805e2c35374c386ef5031d97e37d6d7c511536e9086959'
+rights_of = 'Windows\System32\d3d10warp.dll'
+made_by = 'kernel/driver/umd/build.sh'
+reason = "Direct3D 11 driver for the phone's GPU; Start uses it if the user switches it on"
+
+[[ours]]
+path = 'Windows\SysArm32\pntd3d.dll'
+source = 'work/build/driver/arm/pntd3d.dll'
+sha256 = '18ce3a5f37690e6e8ab704bd6e7bc31b63bdadf49c74b3d0be769285bea1745f'
+rights_of = 'Windows\SysArm32\d3d10warp.dll'
+made_by = 'kernel/driver/umd/build.sh'
+reason = "the same for 32-bit programs: only those that POCKETNT_GPU names use it, and the app names none"
+
+# Only together with a kernel that has sound (kernel/driver/speaker): it announces the device and starts the three sound
+# services by itself when this file is on the drive.
+[[ours]]
+path = 'Windows\System32\pntspeaker.dll'
+source = 'work/build/kernel-snd/pntspeaker.dll'
+sha256 = '370f2bbe695a630ffa7ea91c55678f6f478fadd9272b0d81119ecd5cfd66d03a'
+rights_of = 'Windows\System32\AudioSes.dll'
+made_by = 'kernel/driver/speaker/build.sh'
+reason = "Windows' audio endpoint: hands over what the audio engine has mixed, for Android to play"
+
+# The other way round: the kernel announces it only together with pntspeaker.dll.
+[[ours]]
+path = 'Windows\System32\pntmic.dll' # the name is in the kernel
+source = 'work/build/driver/microphone/pntmic.dll'
+sha256 = '42535202e5fb20dae79700626fa8fdf4532e5194c7c024a18427be0fb587ca2a'
+rights_of = 'Windows\System32\AudioSes.dll'
+made_by = 'kernel/driver/microphone/build.sh'
+reason = "Windows' audio endpoint for recording: what the phone's microphone hears, for Camera's videos and other programs"
+
+[[ours]]
+path = 'Windows\System32\pntaac.dll'
+source = 'work/build/driver/aac/pntaac.dll'
+sha256 = '36925eabbe104a23e1d8a4ea462e4f95d7810e316f161c1f3233f583b07ca934'
+rights_of = 'Windows\System32\mfcore.dll'
+made_by = 'kernel/driver/aac/build.sh'
+reason = "open-source AAC Audio ReMuxer and Decoder MFT (FAAD2) so Voice Recorder can save and play back .m4a recordings"
+
+[[ours]]
+path = 'Windows\SysArm32\pntaac.dll'
+source = 'work/build/driver/aac/arm/pntaac.dll'
+sha256 = '7cc575f87f1773822dde5efb5b5d3b3ae42dfff8a016ff37785c61edad2cf4a7'
+rights_of = 'Windows\SysArm32\mfcore.dll'
+made_by = 'kernel/driver/aac/build.sh'
+reason = "32-bit AAC Audio ReMuxer and Decoder MFT (FAAD2) for 32-bit Media Foundation apps"
+
+[[ours]]
+path = 'Windows\System32\pntcamera.dll' # the name is in the kernel, and in the DLL itself: another output name, another hash
+source = 'work/build/driver/camera/pntcamera.dll'
+sha256 = '1a697cf09b9b5c72d168b165f3edd73baf8fddce4964f96262072f403ce53ed1'
+rights_of = 'Windows\System32\mfcore.dll'
+made_by = 'kernel/driver/camera/build.sh'
+reason = "the phone's cameras for Media Foundation"
+
+[[ours]]
+path = 'Windows\SysArm32\pntcamera.dll'
+source = 'work/build/driver/camera/arm/pntcamera.dll'
+sha256 = '7408c6149a2cffb56e89ffae17fa2275ca30d86bc58b2fcb51b424341d577bfa'
+rights_of = 'Windows\SysArm32\mfcore.dll'
+made_by = 'kernel/driver/camera/build.sh'
+reason = "the same for 32-bit programs, Windows' own Camera among them: without it they get 80040154"
+
+[[ours]]
+path = 'Windows\System32\pntvideo.dll' # the name is in the kernel, and in the DLL itself
+source = 'work/build/driver/video/pntvideo.dll'
+sha256 = '41838dbe5f8532f190fa1ea02f236a7e85ff67a5a6d0c09be76597431525ce88'
+rights_of = 'Windows\System32\mfcore.dll'
+made_by = 'kernel/driver/video/build.sh'
+reason = "H.264 for Media Foundation, decoded and encoded by the phone: videos play in Photos, and have small pictures; Camera records them"
+
+[[ours]]
+path = 'Windows\SysArm32\pntvideo.dll'
+source = 'work/build/driver/video/arm/pntvideo.dll'
+sha256 = 'b9248aa20342918f24a05b25d1a5250219aa597ba84f6e8c114ba5f3cc8584d8'
+rights_of = 'Windows\SysArm32\mfcore.dll'
+made_by = 'kernel/driver/video/build.sh'
+reason = "the same for 32-bit programs, of which Photos and Camera are two"
+
+# Only a kernel that sets bit 29 of the process parameters (kernel/src/boot.cpp) makes ntdll look into this directory.
+[[ours]]
+path = 'Windows\SysArm32\forwarders\advapi32.dll'
+source = 'work/build/driver/forwarders/advapi32.dll'
+sha256 = '76bc79712a5a6a97a8c8a4780c7217881000583a9d6484f470ae62985cb298da'
+rights_of = 'Windows\System32\forwarders\advapi32.dll'
+made_by = 'kernel/driver/forwarders/build.sh'
+reason = "the 32-bit half of a forwarder that Windows has for 64-bit programs only: docs/research/04-arm32.md, 12.4"
+
+[[ours]]
+path = 'Windows\SysArm32\forwarders\comctl32.dll'
+source = 'work/build/driver/forwarders/comctl32.dll'
+sha256 = '43f2bab7a383f6d9e69e1487add4f8a18b10c52f02701c4b81c420edbc568cd7'
+rights_of = 'Windows\System32\forwarders\comctl32.dll'
+made_by = 'kernel/driver/forwarders/build.sh'
+reason = "the 32-bit half of a forwarder that Windows has for 64-bit programs only: docs/research/04-arm32.md, 12.4"
+
+[[ours]]
+path = 'Windows\SysArm32\forwarders\comdlg32.dll'
+source = 'work/build/driver/forwarders/comdlg32.dll'
+sha256 = '17d7c7673a0a5a5cfc5d20a6d32724b36d6b4c53b07b828b15a0ef44cc21a535'
+rights_of = 'Windows\System32\forwarders\comdlg32.dll'
+made_by = 'kernel/driver/forwarders/build.sh'
+reason = "the 32-bit half of a forwarder that Windows has for 64-bit programs only: docs/research/04-arm32.md, 12.4"
+
+[[ours]]
+path = 'Windows\SysArm32\forwarders\gdi32.dll'
+source = 'work/build/driver/forwarders/gdi32.dll'
+sha256 = 'a767891da0ebb50508e9597775eca21a2cd0c8ef214e8e971eaa918c2b1d03b4'
+rights_of = 'Windows\System32\forwarders\gdi32.dll'
+made_by = 'kernel/driver/forwarders/build.sh'
+reason = "the 32-bit half of a forwarder that Windows has for 64-bit programs only: docs/research/04-arm32.md, 12.4"
+
+[[ours]]
+path = 'Windows\SysArm32\forwarders\kernel32.dll'
+source = 'work/build/driver/forwarders/kernel32.dll'
+sha256 = 'e5f55ac606ee7eab9d7393e3c8005f8d47ad193e01528c85f9542897838e77a4'
+rights_of = 'Windows\System32\forwarders\kernel32.dll'
+made_by = 'kernel/driver/forwarders/build.sh'
+reason = "the 32-bit half of a forwarder that Windows has for 64-bit programs only: docs/research/04-arm32.md, 12.4"
+
+[[ours]]
+path = 'Windows\SysArm32\forwarders\ole32.dll'
+source = 'work/build/driver/forwarders/ole32.dll'
+sha256 = '25154a33f96a47eb2003b1b1ef1aab4aff48b66ea03dec104fcd97541428687b'
+rights_of = 'Windows\System32\forwarders\ole32.dll'
+made_by = 'kernel/driver/forwarders/build.sh'
+reason = "the 32-bit half of a forwarder that Windows has for 64-bit programs only: docs/research/04-arm32.md, 12.4"
+
+[[ours]]
+path = 'Windows\SysArm32\forwarders\psapi.dll'
+source = 'work/build/driver/forwarders/psapi.dll'
+sha256 = '45c6e5af59c01a29754d22f1d29245e4cc9bd232e529ae194fbf3b2758793c2c'
+rights_of = 'Windows\System32\forwarders\psapi.dll'
+made_by = 'kernel/driver/forwarders/build.sh'
+reason = "the 32-bit half of a forwarder that Windows has for 64-bit programs only: docs/research/04-arm32.md, 12.4"
+
+[[ours]]
+path = 'Windows\SysArm32\forwarders\secur32.dll'
+source = 'work/build/driver/forwarders/secur32.dll'
+sha256 = '54c17fd48722f7b04fb52d0e39b82de3d6276dea6b586b12e06a15acb2837072'
+rights_of = 'Windows\System32\forwarders\secur32.dll'
+made_by = 'kernel/driver/forwarders/build.sh'
+reason = "the 32-bit half of a forwarder that Windows has for 64-bit programs only: docs/research/04-arm32.md, 12.4"
+
+[[ours]]
+path = 'Windows\SysArm32\forwarders\setupapi.dll'
+source = 'work/build/driver/forwarders/setupapi.dll'
+sha256 = 'f71dd039e3c4646d48745dc04af7b0da4b4d439bae9855dbe78bf2393879822f'
+rights_of = 'Windows\System32\forwarders\setupapi.dll'
+made_by = 'kernel/driver/forwarders/build.sh'
+reason = "the 32-bit half of a forwarder that Windows has for 64-bit programs only: docs/research/04-arm32.md, 12.4"
+
+[[ours]]
+path = 'Windows\SysArm32\forwarders\shell32.dll'
+source = 'work/build/driver/forwarders/shell32.dll'
+sha256 = 'b7c337f890c9a9bdc655275469907c2bffac9f6e7daf0b6d832c819618467ce0'
+rights_of = 'Windows\System32\forwarders\shell32.dll'
+made_by = 'kernel/driver/forwarders/build.sh'
+reason = "the 32-bit half of a forwarder that Windows has for 64-bit programs only: docs/research/04-arm32.md, 12.4"
+
+[[ours]]
+path = 'Windows\SysArm32\forwarders\shlwapi.dll'
+source = 'work/build/driver/forwarders/shlwapi.dll'
+sha256 = '3f460d73f5f18cca386c1101d8d384b3bb16535c0f62817080fead82e85f7fd3'
+rights_of = 'Windows\System32\forwarders\shlwapi.dll'
+made_by = 'kernel/driver/forwarders/build.sh'
+reason = "the 32-bit half of a forwarder that Windows has for 64-bit programs only: docs/research/04-arm32.md, 12.4"
+
+[[ours]]
+path = 'Windows\SysArm32\forwarders\tdh.dll'
+source = 'work/build/driver/forwarders/tdh.dll'
+sha256 = '8e728e78354dbd21fc53ffa5b4dd9361b22c98219446b2328206f911ac6fce72'
+rights_of = 'Windows\System32\forwarders\tdh.dll'
+made_by = 'kernel/driver/forwarders/build.sh'
+reason = "the 32-bit half of a forwarder that Windows has for 64-bit programs only: docs/research/04-arm32.md, 12.4"
+
+[[ours]]
+path = 'Windows\SysArm32\forwarders\user32.dll'
+source = 'work/build/driver/forwarders/user32.dll'
+sha256 = 'd7e5fdeecc9d334d750153ddd7db516cc16e31e91eb3af007ec0393e642722e4'
+rights_of = 'Windows\System32\forwarders\user32.dll'
+made_by = 'kernel/driver/forwarders/build.sh'
+reason = "the 32-bit half of a forwarder that Windows has for 64-bit programs only: docs/research/04-arm32.md, 12.4"
+
+[[ours]]
+path = 'Windows\SysArm32\forwarders\version.dll'
+source = 'work/build/driver/forwarders/version.dll'
+sha256 = '7a791390034636e9052aa7333d244407e739d483c29dbb5d4970df5fce300156'
+rights_of = 'Windows\System32\forwarders\version.dll'
+made_by = 'kernel/driver/forwarders/build.sh'
+reason = "the 32-bit half of a forwarder that Windows has for 64-bit programs only: docs/research/04-arm32.md, 12.4"
+
+[[ours]]
+path = 'Windows\SysArm32\forwarders\winmm.dll'
+source = 'work/build/driver/forwarders/winmm.dll'
+sha256 = '1f18c3b85643528466e0d3c4dd255bef43b44d3f166e6b653074f660e6e7f38d'
+rights_of = 'Windows\System32\forwarders\winmm.dll'
+made_by = 'kernel/driver/forwarders/build.sh'
+reason = "the 32-bit half of a forwarder that Windows has for 64-bit programs only: docs/research/04-arm32.md, 12.4"
+
+[[ours]]
+path = 'Windows\SysArm32\forwarders\wtsapi32.dll'
+source = 'work/build/driver/forwarders/wtsapi32.dll'
+sha256 = 'f2373110d5b1729d25a732ad4013809b1e1b4cd3ef9d6334245effa1c8477d2d'
+rights_of = 'Windows\System32\forwarders\wtsapi32.dll'
+made_by = 'kernel/driver/forwarders/build.sh'
+reason = "the 32-bit half of a forwarder that Windows has for 64-bit programs only: docs/research/04-arm32.md, 12.4"
+
+[[ours]]
+path = 'Windows\SysArm32\forwarders\xinput1_4.dll'
+source = 'work/build/driver/forwarders/xinput1_4.dll'
+sha256 = 'caa72a82268e35725599af89a8e48a9a8f448a29b40b3d0f2b6c432145f932ae'
+rights_of = 'Windows\System32\forwarders\xinput1_4.dll'
+made_by = 'kernel/driver/forwarders/build.sh'
+reason = "the 32-bit half of a forwarder that Windows has for 64-bit programs only: docs/research/04-arm32.md, 12.4"
+
+# When services start: docs/research/02-kernel.md, section 5. A service started on demand still runs when a program or
+# another service asks for it by name; a disabled one never does. After a change look at the gates that
+# "kernel/scripts/vm.sh boot" prints and not only at its table of services: with dmwappushservice disabled, for one,
+# PhoneProvisioner waits for ever and nothing in the table shows it.
+[[registry]]
+key = 'HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Control\CommonGlobUserSettings\Control Panel\International\Geo'
+name = "Nation"
+kind = "REG_SZ"
+value = "244"
+reason = "the region, which only the manufacturer's part of an image sets: PhoneSvc asks for it at the very first start, and PhoneUtil.dll ends the session with a null pointer if there is none. oobe.exe writes the same value, that of en-US, when it opens a few seconds later, and then lets the user choose"
+
+[[registry]]
+key = 'HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Input\BootRequest'
+name = "en-US.1"
+kind = "REG_DWORD"
+value = "0x1"
+reason = "the keyboard that is enabled at the first boot (TextInput/PreEnabledKeyboard in Microsoft.Input.InputServer.policy.xml): a phone's manufacturer chooses it, and without one FingerKB.dll ends dwm"
+
+[[service]]
+names = ["*"]
+drivers = true
+start = "demand"
+reason = "PocketNT does these drivers' work or there is no such device; it loads none"
+
+[[service]]
+names = ["Schedule"]
+start = "demand"
+reason = "the desktop's task scheduler; the phone's is TaskSchedulerSvc"
+
+[[service]]
+names = ["SamSs"]
+start = "demand"
+reason = "this is lsass, which PocketNT starts before services.exe"
+
+[[service]]
+names = ["AudioEndpointBuilder", "Audiosrv", "PhoneAudioSvc"]
+start = "demand"
+reason = "no audio device yet; a kernel with sound starts them itself, once the apps are installed and pntspeaker.dll is on the drive"
+
+[[service]]
+names = ["Dhcp", "NlaSvc", "DusmSvc", "JITCache", "CDPSvc", "WLID2MSA"]
+start = "demand"
+reason = "addresses, data usage, a cache, other devices, accounts of older phones: Start does without, settings may ask"
+
+[[service]]
+names = ["MEDIADATASVC"]
+start = "demand"
+reason = "the media library's, and ARM32: with Microsoft's own value it starts at every boot. ZMediaLib_Client.dll starts it when a program asks, an XNA game for one"
+
+[[service]]
+names = ["RILAdaptation", "WwanSvc", "WlanSvc", "UtkService", "SmsRouter", "MsgSmsTransportSvc", "icssvc", "WiFiConnSvc", "WFDSConMgrSvc", "KeepWiFiOnSvc"]
+start = "disabled"
+reason = "SIM, messages over the modem, Wi-Fi and tethering: there is no such device, Android has them; wifi.toml lets WlanSvc start. Wcmsvc is not here and starts by itself, as Microsoft has it: 64-bit WinHTTP and every WebView ask it for a connection, nobody starts it, and without it no page loads (0 of 4 on demand, 4 of 4 like this). It needs a kernel that knows its WMI event; with an older one it ends with code 4200. PhoneSvc is not here: PhoneOm.dll waits without a limit for the state that only it publishes (WNF 1188063da3bc3875), and with it the licence page of oobe.exe; it runs without a modem"
+
+[[service]]
+names = ["bthserv", "BTAGService", "BtConnMgr", "BthAvctpSvc", "BthMAPSvc", "BtServ", "BluetoothPBAPSvc"]
+start = "disabled"
+reason = "Bluetooth: no radio"
+
+[[service]]
+names = ["DiagTrack", "DiagnosticSvc", "wisvc", "FlightingService", "WerSvc"]
+start = "disabled"
+reason = "telemetry, insider builds and crash reports to Microsoft; WerSvc also starts a process for each crash"
+
+[[service]]
+names = ["DebugOutput", "debugregsvc", "TestSirepSvc", "sirepsvc", "PerfXService", "WebManagement", "SshSvc", "IpOverUsbService", "NvManagerSvc", "bmr2monitorsvc", "bmrsvc"]
+start = "disabled"
+reason = "selfhost: debugging, measuring and control from a PC"
+
+[[service]]
+names = ["TrustedInstaller", "wuauserv", "UsoSvc", "DuSvc", "UpdateManagerSvc", "Sysmain"]
+start = "disabled"
+reason = "updates, which this system never gets; map downloads; prefetching from a disk that is not there"
+
+[[service]]
+names = ["LanmanServer", "LanmanWorkstation", "IKEEXT", "SharedAccess"]
+start = "disabled"
+reason = "file sharing, IPsec and connection sharing need network drivers: Android does the network"
+
+[[service]]
+names = ["vmicguestinterface", "vmicheartbeat", "vmickvpexchange", "vmicshutdown", "vmictimesync", "vmicvmsession"]
+start = "disabled"
+reason = "guest services of Hyper-V"
+
+[[service]]
+names = ["NetSetupSvc", "WSearch"]
+start = "disabled"
+reason = "network adapters and the search index; services.exe and programs start them whatever Start says"
+
+[[dependency]]
+names = ["nsiproxy", "Afd", "Tdx", "Tcpip"]
+reason = "drivers whose work PocketNT does: services.exe would wait for them in vain"
+
+[[trigger]]
+keep = [6]
+except = ["W10MApps"] # our own service, below: it starts by WNF
+reason = "6 is an RPC interface that a program asks for: about 40 services start only that way, AntiTheftSvc for one, for which oobe.exe waits. The others are devices, networks, the domain, the firewall, policies, which do not exist here, and WNF (7), which was not tried yet"
+
+# --- network ---------------------------------------------------------------------------------------------------------------
+[[registry]]
+key = 'HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\NlaSvc\Parameters\Internet'
+name = "EnableActiveProbing"
+kind = "REG_DWORD"
+value = "0x0"
+reason = "ncsi.dll asks no server of Microsoft's whether there is the internet and judges by what the network layer says, which is Android's own finding. Behind a proxy that answers every name itself Microsoft's question fails. Microsoft's value is 1. It needs a kernel of 27 Dec 2026 or later (internet.patch): with an older one Windows would never have the internet"
+
+[[registry]]
+key = 'HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\NlaSvc\Parameters\Internet'
+name = "PassivePollPeriod"
+kind = "REG_DWORD"
+value = "0x2"
+reason = "seconds between two looks of ncsi.dll: with Microsoft's 15 it takes up to 16 s after a start until the internet is known; 2 costs 0.08 % of a core in the VM"
+
+# --- fewer processes of svchost.exe ---------------------------------------------------------------------------------------
+# Android ends all of Windows when more than 32 child processes run, those of all apps together. Services of one account
+# share a process here where nothing speaks against it. What does (docs/research/06-provisioning.md, section 7): another
+# account, a restricted token, "all privileges", and esent.dll: some of its settings hold for a process, so of two services
+# with databases in one host one can lose its own without a word (the layout of Start, for example).
+
+# The only service of the three without a list; that is "all privileges of the account" for its whole host. Its DLLs
+# NgcCtnrSvc.dll and NgcCtnr.dll import nothing that needs another one than these.
+[[registry]]
+key = 'HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\NgcCtnrSvc'
+name = "RequiredPrivileges"
+kind = "REG_MULTI_SZ"
+value = '"SeChangeNotifyPrivilege","SeCreateGlobalPrivilege","SeImpersonatePrivilege"'
+reason = "it needs no more, and shares a process with services that have less"
+
+[[registry]]
+key = 'HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\Audiosrv'
+name = "Type"
+kind = "REG_DWORD"
+value = "0x20"
+reason = "it may share a process, as on computers with little memory"
+
+[[group]]
+from = "LocalServiceNetworkRestricted"
+into = "LocalService"
+services = ["Dhcp", "TimeBrokerSvc", "NgcCtnrSvc", "Audiosrv"]
+gains = ["SeIncreaseWorkingSetPrivilege"]
+reason = "one process less all the time"
+
+[[group]]
+from = "LocalSystemNetworkRestricted"
+into = "WPTCBNoNetwork"
+services = ["NgcSvc", "AudioEndpointBuilder"]
+gains = ["SeSystemProfilePrivilege"]
+reason = "one process less in the first two minutes, and all the time with sound; neither uses the network"
+
+[[group]]
+from = "WPTCBNetwork"
+into = "netsvcs"
+services = ["AntiTheftSvc"]
+gains = ["SeAuditPrivilege", "SeLockMemoryPrivilege", "SeManageVolumePrivilege", "SeSecurityPrivilege", "SeShutdownPrivilege"]
+reason = "one process less while oobe runs and the apps are installed"
+
+[[group]]
+from = "LocalSystemNetworkRestricted"
+into = "netsvcs"
+services = ["NcbService"]
+gains = []
+reason = "one process less all the time: with a kernel whose NtAlpcCancelMessage answers as Windows' does it no longer ends after its start, and would keep the group's process alive alone (docs/research/10-wifi.md, 6)"
+
+# --- time limits ------------------------------------------------------------------------------------------------------------
+# A 32-bit app is translated while it starts for the first time, and that can take longer than Windows waits.
+
+# ExecManServer.dll reads it once, below HKLM\System and not below CurrentControlSet; the name is spelled like this. ms.
+[[registry]]
+key = 'HKEY_LOCAL_MACHINE\SYSTEM\WatchdogTimers'
+name = "EmAckTimout"
+kind = "REG_DWORD"
+value = "0x7530"
+reason = "a slow first start of a 32-bit app is not to be ended after 10 s, which is what applies without the value"
+
+# ActivationManager.dll and modernexecserver.dll read the unnamed value of this key. ms.
+[[registry]]
+key = 'HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\ActivateTimeout'
+name = ""
+kind = "REG_DWORD"
+value = "0x9c40"
+reason = "the same for UWP apps; Microsoft's value is 20 s"
+
+# How long the shell waits for an app to show itself. The other values of the key stay Microsoft's. ms.
+[[registry]]
+key = 'HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\CoreUI\Navigation\Timeouts'
+name = "FirstPartyAnimation"
+kind = "REG_DWORD"
+value = "0x7530"
+reason = "the limit that a slow first start of a 32-bit app ran into; Microsoft's value is 5 s"
+
+# --- memory -----------------------------------------------------------------------------------------------------------------
+# PsmServiceExtHost.dll reads it (RmpMemoryMonitorRebootIfAble); Microsoft's own switch, and a missing one counts as "yes".
+[[registry]]
+key = 'HKEY_LOCAL_MACHINE\SYSTEM\ResourceManager'
+name = "RebootOnLowCommit"
+kind = "REG_DWORD"
+value = "0x0"
+reason = "with memory at its limit and no app left to end, Windows would let the critical DcomLaunch fail, and start again as a whole. The kernel raises that condition only on a drive that has this value"
+
+# --- our service --------------------------------------------------------------------------------------------------------------
+# Always in the image, whether our own apps are or not: it has an uninstallation written down (06-provisioning.md, 6.7).
+# This part is work/build/w10m-apps/w10m-service.toml, which apps/image.py makes: after a new build take it from there.
+[[ours]]
+path = 'Programs\W10M\setup.exe'
+source = 'work/build/w10m-apps/setup.exe'
+sha256 = 'ffaca5db536c46dd75f2ffcc60f366c04e63d0fe410366a76849151cc97c3fcd'
+made_by = 'apps/build.py setup'
+reason = "the service W10MApps: docs/research/11-apps.md"
+
+[[directory]]
+paths = ['Programs\W10M']
+rights = 'O:SYG:SYD:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;0x1200a9;;;S-1-5-21-2702878673-795188819-444038987-2781)(A;OICI;0x1200a9;;;AC)'
+reason = "neither the user nor an app may change what the service registers: docs/research/11-apps.md"
+
+[[registry]]
+key = 'HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\W10MApps'
+name = "ImagePath"
+kind = "REG_EXPAND_SZ"
+value = 'C:\Programs\W10M\setup.exe'
+reason = "the service W10MApps: has uninstallations written down, registers our own apps if there are any (apps/setup)"
+
+[[registry]]
+key = 'HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\W10MApps'
+name = "ObjectName"
+kind = "REG_SZ"
+value = 'LocalSystem'
+reason = "the service W10MApps: has uninstallations written down, registers our own apps if there are any (apps/setup)"
+
+[[registry]]
+key = 'HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\W10MApps'
+name = "DependOnService"
+kind = "REG_MULTI_SZ"
+value = '"UserManager"'
+reason = "the service W10MApps: has uninstallations written down, registers our own apps if there are any (apps/setup)"
+
+[[registry]]
+key = 'HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\W10MApps'
+name = "Type"
+kind = "REG_DWORD"
+value = '0x10'
+reason = "the service W10MApps: has uninstallations written down, registers our own apps if there are any (apps/setup)"
+
+[[registry]]
+key = 'HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\W10MApps'
+name = "Start"
+kind = "REG_DWORD"
+value = '0x3'
+reason = "the service W10MApps: has uninstallations written down, registers our own apps if there are any (apps/setup)"
+
+[[registry]]
+key = 'HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\W10MApps'
+name = "ErrorControl"
+kind = "REG_DWORD"
+value = '0x0'
+reason = "the service W10MApps: has uninstallations written down, registers our own apps if there are any (apps/setup)"
+
+[[registry]]
+key = 'HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\W10MApps'
+name = "ServiceSidType"
+kind = "REG_DWORD"
+value = '0x1'
+reason = "the service W10MApps: has uninstallations written down, registers our own apps if there are any (apps/setup)"
+
+[[registry]]
+key = 'HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\W10MApps'
+name = "ChecksApps"
+kind = "REG_DWORD"
+value = '0x1'
+reason = "the kernel makes POCKETNT.APPS only when this service has written AppsComplete: setup.exe 1.3.0 and later do"
+
+[[registry]]
+key = 'HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\W10MApps\TriggerInfo\0'
+name = "Type"
+kind = "REG_DWORD"
+value = '0x7'
+reason = "its start: the WNF state 418a063ea3bc3875, when Start is ready"
+
+[[registry]]
+key = 'HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\W10MApps\TriggerInfo\0'
+name = "Action"
+kind = "REG_DWORD"
+value = '0x1'
+reason = "its start: the WNF state 418a063ea3bc3875, when Start is ready"
+
+[[registry]]
+key = 'HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\W10MApps\TriggerInfo\0'
+name = "GUID"
+kind = "REG_BINARY"
+value = '16287A2D5E0CFC459CE7570E5ECDE9C9'
+reason = "its start: the WNF state 418a063ea3bc3875, when Start is ready"
+
+[[registry]]
+key = 'HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\W10MApps\TriggerInfo\0'
+name = "DataType0"
+kind = "REG_DWORD"
+value = '0x1'
+reason = "its start: the WNF state 418a063ea3bc3875, when Start is ready"
+
+[[registry]]
+key = 'HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\W10MApps\TriggerInfo\0'
+name = "Data0"
+kind = "REG_BINARY"
+value = '7538BCA33E068A41'
+reason = "its start: the WNF state 418a063ea3bc3875, when Start is ready"
+
+[[registry]]
+key = 'HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\W10MApps\TriggerInfo\1'
+name = "Type"
+kind = "REG_DWORD"
+value = '0x7'
+reason = "its start: the WNF state 11900b29a3bc5875, when AppPreInstaller.exe has ended"
+
+[[registry]]
+key = 'HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\W10MApps\TriggerInfo\1'
+name = "Action"
+kind = "REG_DWORD"
+value = '0x1'
+reason = "its start: the WNF state 11900b29a3bc5875, when AppPreInstaller.exe has ended"
+
+[[registry]]
+key = 'HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\W10MApps\TriggerInfo\1'
+name = "GUID"
+kind = "REG_BINARY"
+value = '16287A2D5E0CFC459CE7570E5ECDE9C9'
+reason = "its start: the WNF state 11900b29a3bc5875, when AppPreInstaller.exe has ended"
+
+[[registry]]
+key = 'HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\W10MApps\TriggerInfo\1'
+name = "DataType0"
+kind = "REG_DWORD"
+value = '0x1'
+reason = "its start: the WNF state 11900b29a3bc5875, when AppPreInstaller.exe has ended"
+
+[[registry]]
+key = 'HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\W10MApps\TriggerInfo\1'
+name = "Data0"
+kind = "REG_BINARY"
+value = '7558BCA3290B9011'
+reason = "its start: the WNF state 11900b29a3bc5875, when AppPreInstaller.exe has ended"
+
+[[registry]]
+key = 'HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\W10MApps\TriggerInfo\2'
+name = "Type"
+kind = "REG_DWORD"
+value = '0x7'
+reason = "its start: the WNF state 0d83063ea3bd9075, when an app was uninstalled"
+
+[[registry]]
+key = 'HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\W10MApps\TriggerInfo\2'
+name = "Action"
+kind = "REG_DWORD"
+value = '0x1'
+reason = "its start: the WNF state 0d83063ea3bd9075, when an app was uninstalled"
+
+[[registry]]
+key = 'HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\W10MApps\TriggerInfo\2'
+name = "GUID"
+kind = "REG_BINARY"
+value = '16287A2D5E0CFC459CE7570E5ECDE9C9'
+reason = "its start: the WNF state 0d83063ea3bd9075, when an app was uninstalled"
+
+[[registry]]
+key = 'HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\W10MApps\TriggerInfo\2'
+name = "DataType0"
+kind = "REG_DWORD"
+value = '0x1'
+reason = "its start: the WNF state 0d83063ea3bd9075, when an app was uninstalled"
+
+[[registry]]
+key = 'HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\W10MApps\TriggerInfo\2'
+name = "Data0"
+kind = "REG_BINARY"
+value = '7590BDA33E06830D'
+reason = "its start: the WNF state 0d83063ea3bd9075, when an app was uninstalled"
+
+# --- Store app license bypass & DeviceTargetingInfo (28/28 Store apps) ---
+
+[[registry]]
+key = 'HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\Store'
+name = "ApiBypass"
+kind = "REG_DWORD"
+value = '0x1'
+reason = "bypass ClipSVC / Microsoft Store offline license validation for preinstalled Store apps (ARM64)"
+
+[[registry]]
+key = 'HKEY_LOCAL_MACHINE\SOFTWARE\WowAA32Node\Microsoft\Windows\CurrentVersion\Store'
+name = "ApiBypass"
+kind = "REG_DWORD"
+value = '0x1'
+reason = "bypass ClipSVC / Microsoft Store offline license validation for preinstalled Store apps (ARM32)"
+
+[[registry]]
+key = 'HKEY_LOCAL_MACHINE\SYSTEM\Platform\DeviceTargetingInfo'
+name = "PhoneFriendlyName"
+kind = "REG_SZ"
+value = "Windows phone"
+reason = "Tips (WhatsNew.Store.exe) and other Store apps query DeviceTargetingInfo on startup"
+
+[[registry]]
+key = 'HKEY_LOCAL_MACHINE\SYSTEM\Platform\DeviceTargetingInfo'
+name = "PhoneManufacturer"
+kind = "REG_SZ"
+value = "MicrosoftMDG"
+reason = "Tips (WhatsNew.Store.exe) requires PhoneManufacturer in DeviceTargetingInfo"
+
+[[registry]]
+key = 'HKEY_LOCAL_MACHINE\SYSTEM\Platform\DeviceTargetingInfo'
+name = "PhoneManufacturerDisplayName"
+kind = "REG_SZ"
+value = "Microsoft"
+reason = "DeviceTargetingInfo OEM metadata for Store apps"
+
+[[registry]]
+key = 'HKEY_LOCAL_MACHINE\SYSTEM\Platform\DeviceTargetingInfo'
+name = "PhoneManufacturerModelName"
+kind = "REG_SZ"
+value = "RM-1104_1000"
+reason = "DeviceTargetingInfo model metadata for Store apps"
+
+[[registry]]
+key = 'HKEY_LOCAL_MACHINE\SYSTEM\Platform\DeviceTargetingInfo'
+name = "PhoneModelName"
+kind = "REG_SZ"
+value = "Lumia 950"
+reason = "DeviceTargetingInfo model name for Store apps"
+
+[[registry]]
+key = 'HKEY_LOCAL_MACHINE\SYSTEM\Platform\DeviceTargetingInfo'
+name = "PhoneHardwareVariant"
+kind = "REG_SZ"
+value = "RM-1104"
+reason = "DeviceTargetingInfo hardware variant for Store apps"
+
+[[registry]]
+key = 'HKEY_LOCAL_MACHINE\SYSTEM\Platform\DeviceTargetingInfo'
+name = "PhoneHardwareRevision"
+kind = "REG_SZ"
+value = "1.0.0.0"
+reason = "DeviceTargetingInfo hardware revision for Store apps"
+
+[[registry]]
+key = 'HKEY_LOCAL_MACHINE\SYSTEM\Platform\DeviceTargetingInfo'
+name = "PhoneFirmwareRevision"
+kind = "REG_SZ"
+value = "01078.00053.16236.35005"
+reason = "DeviceTargetingInfo firmware revision for Store apps"
+
+[[registry]]
+key = 'HKEY_LOCAL_MACHINE\SYSTEM\Platform\DeviceTargetingInfo'
+name = "PhoneSOCVersion"
+kind = "REG_SZ"
+value = "8992"
+reason = "DeviceTargetingInfo SoC version for Store apps"
+
+[[registry]]
+key = 'HKEY_LOCAL_MACHINE\SYSTEM\Platform\DeviceTargetingInfo'
+name = "PhoneROMVersion"
+kind = "REG_SZ"
+value = "10.0.15254.603"
+reason = "DeviceTargetingInfo ROM version for Store apps"
+
+[[registry]]
+key = 'HKEY_LOCAL_MACHINE\SYSTEM\Platform\DeviceTargetingInfo'
+name = "PhoneMobileOperatorName"
+kind = "REG_SZ"
+value = "000-88"
+reason = "DeviceTargetingInfo operator code for Store apps"
+
+[[registry]]
+key = 'HKEY_LOCAL_MACHINE\SYSTEM\Platform\DeviceTargetingInfo'
+name = "PhoneMobileOperatorDisplayName"
+kind = "REG_SZ"
+value = "Open Market"
+reason = "DeviceTargetingInfo operator name for Store apps"

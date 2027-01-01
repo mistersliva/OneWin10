@@ -1,0 +1,20 @@
+[package]
+name = "w10m-sound"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+description = "Plays on the phone what Windows' audio engine has mixed (kernel/driver/common/sound.hpp), and gives it the microphone"
+publish = false
+
+[lib]
+name = "w10msound"
+crate-type = ["cdylib", "rlib"]
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "unwind"  # caught in the library: an abort would end the app, and Windows with it
+strip = true
+
+[workspace]

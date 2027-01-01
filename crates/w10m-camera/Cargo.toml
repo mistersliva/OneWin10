@@ -1,0 +1,20 @@
+[package]
+name = "w10m-camera"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+description = "Gives the pictures of the phone's cameras to Windows (kernel/driver/common/camera.hpp)"
+publish = false
+
+[lib]
+name = "w10mcamera"
+crate-type = ["cdylib", "rlib"]
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true
+
+[workspace]

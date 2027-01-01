@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Launcher long-press menu on the app icon: opens SettingsActivity (patterned after tiann/iDroid). -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="files"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_settings"
+        android:shortcutShortLabel="@string/files_title"
+        android:shortcutLongLabel="@string/files_title">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.onewin10.os"
+            android:targetClass="run.w10m.app.FilesActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="install"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_settings"
+        android:shortcutShortLabel="@string/installer_title"
+        android:shortcutLongLabel="@string/installer_title">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.onewin10.os"
+            android:targetClass="run.w10m.app.InstallActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="settings"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_settings"
+        android:shortcutShortLabel="@string/settings_title"
+        android:shortcutLongLabel="@string/settings_title">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.onewin10.os"
+            android:targetClass="run.w10m.app.SettingsActivity" />
+    </shortcut>
+</shortcuts>

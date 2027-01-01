@@ -1,0 +1,13 @@
+# What is executed keeps LF, whatever core.autocrlf says on Windows.
+*.sh text eol=lf
+*.py text eol=lf
+gradlew text eol=lf
+*.bat text eol=crlf
+*.jar binary
+*.bin binary
+*.gz binary
+
+# Other people's code: not counted as ours on GitHub.
+kernel/third_party/** linguist-vendored
+crates/w10m-pack/zlib/** linguist-vendored
+kernel/src/dcomp/answers.inc linguist-generated

@@ -1,0 +1,57 @@
+# What is built, and everything of Microsoft's: packages, drives, packs, symbols, disassembly. None of it may be committed.
+/work/
+/WinDroid-image-sources/
+/ref_program/
+target/
+build/
+__pycache__/
+*.w10p
+*.cab
+*.apk
+*.aab
+*.idsig
+*.exe
+*.dll
+*.sys
+# Small Windows drivers, built-in apps, and patch DLLs bundled into the APK overlay
+!app/overlay/**/*.exe
+!app/overlay/**/*.dll
+!app/overlay/**/*.sys
+*.winmd
+*.pdb
+*.obj
+*.lib
+*.appx
+*.appxbundle
+*.spkg
+
+# Written by crates/w10m-image/guest/provision.sh from the Windows files: everyone makes their own
+crates/w10m-image/accounts.tsv
+
+# Keys
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.pem
+.env
+
+# This computer
+local.properties
+.gradle/
+.kotlin/
+.idea/
+*.iml
+.DS_Store
+.claude/
+
+# Working plan, for this computer only
+/docs/PLAN.md
+
+*.apk
+work/
+_ref/
+_oneos_ui/
+_oneios_ref/
+_oneios_app/
+

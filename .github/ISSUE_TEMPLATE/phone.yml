@@ -1,0 +1,68 @@
+name: How it runs on a phone
+description: Which phone, and how far Windows came. Also when everything works. Not for questions or wishes.
+title: "[phone] "
+labels: [phone]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **A question?** Ask it in [Discussions](https://github.com/WindySha/WinDroid/discussions/categories/q-a). **A wish?** Use the [feature request](https://github.com/WindySha/WinDroid/issues/new?template=feature.yml).
+        **Something fails?** Use the [bug report](https://github.com/WindySha/WinDroid/issues/new?template=bug.yml); it asks for the log.
+  - type: input
+    id: phone
+    attributes:
+      label: Phone model
+      placeholder: "Google Pixel 10 Pro"
+    validations:
+      required: true
+  - type: dropdown
+    id: android
+    attributes:
+      label: Android version
+      description: In Android's settings, About phone.
+      options:
+        - Android 8.1
+        - Android 9
+        - Android 10
+        - Android 11
+        - Android 12
+        - Android 13
+        - Android 14
+        - Android 15
+        - Android 16
+        - Android 17
+        - Another, or not sure
+    validations:
+      required: true
+  - type: input
+    id: soc
+    attributes:
+      label: Processor / SoC
+      description: Leave it empty if you do not know it.
+      placeholder: "e.g. Snapdragon 8 Gen 3, Exynos 1380 (optional)"
+  - type: input
+    id: version
+    attributes:
+      label: WinDroid version
+      description: In the app, Menu → App update, at the bottom. Please write the number, not "latest".
+      placeholder: "0.7.8"
+    validations:
+      required: true
+  - type: dropdown
+    id: reached
+    attributes:
+      label: How far it came
+      options:
+        - The app does not start
+        - Unpacking fails
+        - Windows does not start
+        - The setup wizard
+        - Start
+        - Start, and apps open
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: What you noticed
+      description: Time to unpack and to start, speed, sound, camera, what fails. Was the child process limit lifted?

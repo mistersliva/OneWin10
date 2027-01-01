@@ -1,0 +1,111 @@
+# Claude reads every pull request and posts one review: is it needed, is it the right way, is the code correct. It is advice; it neither
+# approves nor blocks. What it goes by is .github/review/prompt.md; .github/review/review.py prepares and posts.
+#
+# Needs the secret CLAUDE_CODE_OAUTH_TOKEN (`claude setup-token`; the reviews count against that subscription). Without it nothing happens.
+# The variable CLAUDE_REVIEW_MODEL chooses the model (opus, sonnet, or a full name); without it, the subscription's default.
+#
+# A pull request is reviewed when it is opened and after each push, at most 3 times (review.py, MAX_ROUNDS). Not: drafts, those of bots,
+# those with the label skip-review. By hand, for any open one:  gh workflow run pr-review.yml -f pr=21
+#
+# pull_request_target, because a pull request from a fork gets no secrets otherwise. So this runs beside a secret, on text and code of
+# strangers, and must stay like this:
+#  - only the default branch is checked out. The pull request's files are written to a folder to be read; nothing of it is ever run.
+#  - the job with Claude can write nothing on GitHub, and Claude has no tool there but reading files of the working directory.
+#  - the job that can write reviews has no Claude and no secret, and takes the answer as data.
+name: PR Review
+
+on:
+  pull_request_target:
+    types: [opened, reopened, synchronize, ready_for_review]
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: Number of the pull request
+        required: true
+        type: number
+
+concurrency:
+  group: pr-review-${{ inputs.pr || github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions: {}
+
+env:
+  PR: ${{ inputs.pr || github.event.pull_request.number }}
+
+jobs:
+  analyze:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      go: ${{ steps.prepare.outputs.go }}
+      head: ${{ steps.prepare.outputs.head }}
+      result: ${{ steps.claude.outputs.structured_output }}
+    steps:
+      - name: Is there a token
+        id: token
+        env:
+          THERE: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN != '' }}
+        run: |
+          echo "there=$THERE" >> "$GITHUB_OUTPUT"
+          [ "$THERE" = true ] || echo "::notice::No review: the secret CLAUDE_CODE_OAUTH_TOKEN is not set"
+
+      # Never the pull request's branch: see above
+      - uses: actions/checkout@v7
+        if: steps.token.outputs.there == 'true'
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Prepare
+        id: prepare
+        if: steps.token.outputs.there == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MANUAL: ${{ github.event_name == 'workflow_dispatch' }}
+        run: python3 .github/review/review.py prepare review-input
+
+      # The commit of v1.0.298. A newer one: read its docs/security.md first, and try it by hand on a pull request.
+      - name: Claude
+        id: claude
+        if: steps.prepare.outputs.go == 'true'
+        uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ github.token }}
+          allow_fork_prs: 'true'
+          allowed_non_write_users: '*'
+          prompt: Review the pull request in review-input/ as .github/review/prompt.md says. Read that file first.
+          claude_args: |
+            --restricted
+            --strict-mcp-config
+            --permission-mode dontAsk
+            --tools Read,Grep,Glob
+            --disallowedTools "Read(//proc/**)" "Read(//sys/**)" "Read(//home/runner/work/_temp/**)"
+            --max-turns 150
+            --json-schema '${{ steps.prepare.outputs.schema }}'
+            ${{ vars.CLAUDE_REVIEW_MODEL && format('--model {0}', vars.CLAUDE_REVIEW_MODEL) || '' }}
+
+  publish:
+    needs: analyze
+    if: needs.analyze.outputs.go == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ needs.analyze.outputs.head }}
+          RESULT: ${{ needs.analyze.outputs.result }}
+        run: python3 .github/review/review.py publish

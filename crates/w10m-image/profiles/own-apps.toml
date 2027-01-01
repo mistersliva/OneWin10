@@ -1,0 +1,520 @@
+# Made by apps/image.py.
+description = "our own apps, registered for the user by the service W10MApps: they need developer mode, so leave this file out if you do not want that"
+
+[[ours]]
+path = 'Programs\W10M\W10M.Browser\AppxManifest.xml'
+source = 'work/build/w10m-apps/W10M.Browser/AppxManifest.xml'
+sha256 = '30fbd998d14d042201e4874ec241b0d9bef34f4015bfe8d184aebda69b6e89b4'
+made_by = 'apps/build.py browser'
+reason = "our own apps: docs/research/11-apps.md"
+
+[[ours]]
+path = 'Programs\W10M\W10M.Browser\browser.exe'
+source = 'work/build/w10m-apps/W10M.Browser/browser.exe'
+sha256 = 'b6adc021de15d87d282ed3f4e929ac2f53241db210f8d515eea6fc0719e6ba5a'
+made_by = 'apps/build.py browser'
+reason = "our own apps: docs/research/11-apps.md"
+
+[[ours]]
+path = 'Programs\W10M\W10M.Browser\resources.pri'
+source = 'work/build/w10m-apps/W10M.Browser/resources.pri'
+sha256 = '2fb956ce578697d9394c6262f0e8d9d63475e21288d1f15106e1ae3090197712'
+made_by = 'apps/build.py browser'
+reason = "our own apps: docs/research/11-apps.md"
+
+[[ours]]
+path = 'Programs\W10M\W10M.Browser\Assets\Small.png'
+source = 'work/build/w10m-apps/W10M.Browser/Assets/Small.png'
+sha256 = '55ed33eb46c7a2fd25c01ab73cd9ed82c1e474c353a10e15f6666fb364cbca6e'
+made_by = 'apps/build.py browser'
+reason = "our own apps: docs/research/11-apps.md"
+
+[[ours]]
+path = 'Programs\W10M\W10M.Browser\Assets\Splash.png'
+source = 'work/build/w10m-apps/W10M.Browser/Assets/Splash.png'
+sha256 = '08d089cf770a52ff41d8d1a723bf85278cacfff148e9035a6caa260df9a5f178'
+made_by = 'apps/build.py browser'
+reason = "our own apps: docs/research/11-apps.md"
+
+[[ours]]
+path = 'Programs\W10M\W10M.Browser\Assets\Store.png'
+source = 'work/build/w10m-apps/W10M.Browser/Assets/Store.png'
+sha256 = 'c12e40b69d9253fefe1cf3c03f03cb2500437028c4080de7fd198033acc23c68'
+made_by = 'apps/build.py browser'
+reason = "our own apps: docs/research/11-apps.md"
+
+[[ours]]
+path = 'Programs\W10M\W10M.Browser\Assets\Tile.png'
+source = 'work/build/w10m-apps/W10M.Browser/Assets/Tile.png'
+sha256 = '4b00d59080e727e6844adf78902b3869ed91c41880f8e6d8f54878cd50aa5ba2'
+made_by = 'apps/build.py browser'
+reason = "our own apps: docs/research/11-apps.md"
+
+[[ours]]
+path = 'Programs\W10M\W10M.Browser\Assets\Tile71.png'
+source = 'work/build/w10m-apps/W10M.Browser/Assets/Tile71.png'
+sha256 = '8331e6c4c992c3b4657d514f5752dd74ea7c9752abd78fbb481c1bfb12b83a92'
+made_by = 'apps/build.py browser'
+reason = "our own apps: docs/research/11-apps.md"
+
+[[ours]]
+path = 'Programs\W10M\W10M.Browser\Assets\Wide.png'
+source = 'work/build/w10m-apps/W10M.Browser/Assets/Wide.png'
+sha256 = '8b8fd00c081b0723312c5b30976e5d392f3568af9605ed643a67b9e56fe24968'
+made_by = 'apps/build.py browser'
+reason = "our own apps: docs/research/11-apps.md"
+
+[[ours]]
+path = 'Programs\W10M\W10M.Calculator\AppxManifest.xml'
+source = 'work/build/w10m-apps/W10M.Calculator/AppxManifest.xml'
+sha256 = '845b5fba04c7ae191b18355db61e4c593ee29bccec9ee4cac30ab1af42145349'
+made_by = 'apps/build.py calculator'
+reason = "our own apps: docs/research/11-apps.md"
+
+[[ours]]
+path = 'Programs\W10M\W10M.Calculator\calculator.exe'
+source = 'work/build/w10m-apps/W10M.Calculator/calculator.exe'
+sha256 = 'd1e5450ec49a93be3b648748fd77b2564bb0041d8cdeac480fa233403d2b0325'
+made_by = 'apps/build.py calculator'
+reason = "our own apps: docs/research/11-apps.md"
+
+[[ours]]
+path = 'Programs\W10M\W10M.Calculator\resources.pri'
+source = 'work/build/w10m-apps/W10M.Calculator/resources.pri'
+sha256 = '4f986a43be4669d60de5556cc6ec79562d85b7d26fa7b1a77c83066b7ba05892'
+made_by = 'apps/build.py calculator'
+reason = "our own apps: docs/research/11-apps.md"
+
+[[ours]]
+path = 'Programs\W10M\W10M.Calculator\Assets\Small.png'
+source = 'work/build/w10m-apps/W10M.Calculator/Assets/Small.png'
+sha256 = 'e194212a1b7afa44c42fd295fcd8ac5fa833f5d90fbdb5c2e5e346d249412050'
+made_by = 'apps/build.py calculator'
+reason = "our own apps: docs/research/11-apps.md"
+
+[[ours]]
+path = 'Programs\W10M\W10M.Calculator\Assets\Splash.png'
+source = 'work/build/w10m-apps/W10M.Calculator/Assets/Splash.png'
+sha256 = '9ee1c0d8a577eae1e7a6b6a8dee6dea302579841508652227e7d2eba6fb5a9d1'
+made_by = 'apps/build.py calculator'
+reason = "our own apps: docs/research/11-apps.md"
+
+[[ours]]
+path = 'Programs\W10M\W10M.Calculator\Assets\Store.png'
+source = 'work/build/w10m-apps/W10M.Calculator/Assets/Store.png'
+sha256 = 'ad9c7f7fa55b528cd56c8a703f2e202835cabbcde863757925497fac0bf2e48f'
+made_by = 'apps/build.py calculator'
+reason = "our own apps: docs/research/11-apps.md"
+
+[[ours]]
+path = 'Programs\W10M\W10M.Calculator\Assets\Tile.png'
+source = 'work/build/w10m-apps/W10M.Calculator/Assets/Tile.png'
+sha256 = '25e99acf7cc7f7b43e82096e69413d7afaef0d5bcd450518b7d7d5ed29d7373e'
+made_by = 'apps/build.py calculator'
+reason = "our own apps: docs/research/11-apps.md"
+
+[[ours]]
+path = 'Programs\W10M\W10M.Calculator\Assets\Tile71.png'
+source = 'work/build/w10m-apps/W10M.Calculator/Assets/Tile71.png'
+sha256 = 'bb8e293317a6cfcde4e5b9156cb9b1e63398ca0bccbf46ed6363a7a40953af86'
+made_by = 'apps/build.py calculator'
+reason = "our own apps: docs/research/11-apps.md"
+
+[[ours]]
+path = 'Programs\W10M\W10M.Calculator\Assets\Wide.png'
+source = 'work/build/w10m-apps/W10M.Calculator/Assets/Wide.png'
+sha256 = '7a69e3a18bef87289004e0017cde7a3927b3fb111abd8e41b4388e5584aa2207'
+made_by = 'apps/build.py calculator'
+reason = "our own apps: docs/research/11-apps.md"
+
+[[ours]]
+path = 'Programs\W10M\W10M.Camera\AppxManifest.xml'
+source = 'work/build/w10m-apps/W10M.Camera/AppxManifest.xml'
+sha256 = '32f6899c392e5a39bf905d4f071fe992682cbb214f630d7a55f482859e0ef48f'
+made_by = 'apps/build.py camera'
+reason = "our own apps: docs/research/11-apps.md"
+
+[[ours]]
+path = 'Programs\W10M\W10M.Camera\camera.exe'
+source = 'work/build/w10m-apps/W10M.Camera/camera.exe'
+sha256 = '153dc006e0cd3465f131825e78261ef1b35ddaa363901f09b8d8708f9a8835d8'
+made_by = 'apps/build.py camera'
+reason = "our own apps: docs/research/11-apps.md"
+
+[[ours]]
+path = 'Programs\W10M\W10M.Camera\resources.pri'
+source = 'work/build/w10m-apps/W10M.Camera/resources.pri'
+sha256 = 'b781deca2f689ce7b08bef0e9751bffcea725a04acdb5b8fc5ad8a3df823c261'
+made_by = 'apps/build.py camera'
+reason = "our own apps: docs/research/11-apps.md"
+
+[[ours]]
+path = 'Programs\W10M\W10M.Camera\Assets\Small.png'
+source = 'work/build/w10m-apps/W10M.Camera/Assets/Small.png'
+sha256 = '857ee8a01828f25fb95299de54f52921d7ab541348e6ce70fdee79fda754fd0c'
+made_by = 'apps/build.py camera'
+reason = "our own apps: docs/research/11-apps.md"
+
+[[ours]]
+path = 'Programs\W10M\W10M.Camera\Assets\Splash.png'
+source = 'work/build/w10m-apps/W10M.Camera/Assets/Splash.png'
+sha256 = '9c37e04de0d023d2784dd038e3349f12acef9ddb808fd19624b10c0472e1ad00'
+made_by = 'apps/build.py camera'
+reason = "our own apps: docs/research/11-apps.md"
+
+[[ours]]
+path = 'Programs\W10M\W10M.Camera\Assets\Store.png'
+source = 'work/build/w10m-apps/W10M.Camera/Assets/Store.png'
+sha256 = 'bb4ad7f24091b0773a3bd49590febf99f5d5615f5a8181e7f0b7ad9744cc0511'
+made_by = 'apps/build.py camera'
+reason = "our own apps: docs/research/11-apps.md"
+
+[[ours]]
+path = 'Programs\W10M\W10M.Camera\Assets\Tile.png'
+source = 'work/build/w10m-apps/W10M.Camera/Assets/Tile.png'
+sha256 = '38863d66dee715a250341c0c8ed17d11bafd8bd9a7cd780e15546031766faceb'
+made_by = 'apps/build.py camera'
+reason = "our own apps: docs/research/11-apps.md"
+
+[[ours]]
+path = 'Programs\W10M\W10M.Camera\Assets\Tile71.png'
+source = 'work/build/w10m-apps/W10M.Camera/Assets/Tile71.png'
+sha256 = '7941e109da169aa85772a1373bf24d4a72650a28ac148ddd515356610e30ff48'
+made_by = 'apps/build.py camera'
+reason = "our own apps: docs/research/11-apps.md"
+
+[[ours]]
+path = 'Programs\W10M\W10M.Camera\Assets\Wide.png'
+source = 'work/build/w10m-apps/W10M.Camera/Assets/Wide.png'
+sha256 = '6775166297f8aeaf01e2c7aa5c3fc2ac2412f400f1f1d83235dd5d67aec6d46f'
+made_by = 'apps/build.py camera'
+reason = "our own apps: docs/research/11-apps.md"
+
+[[ours]]
+path = 'Programs\W10M\W10M.Clock\AppxManifest.xml'
+source = 'work/build/w10m-apps/W10M.Clock/AppxManifest.xml'
+sha256 = 'aef615ab1f62f8f6f94b9dae3d8e18de3b96a6a7a89799cbaaa9001954a0fe22'
+made_by = 'apps/build.py clock'
+reason = "our own apps: docs/research/11-apps.md"
+
+[[ours]]
+path = 'Programs\W10M\W10M.Clock\clock.exe'
+source = 'work/build/w10m-apps/W10M.Clock/clock.exe'
+sha256 = 'e6b2cd54fbf6e1998f3ae9ea79334fc6f83cbac297da83c6169ec209190d81ee'
+made_by = 'apps/build.py clock'
+reason = "our own apps: docs/research/11-apps.md"
+
+[[ours]]
+path = 'Programs\W10M\W10M.Clock\resources.pri'
+source = 'work/build/w10m-apps/W10M.Clock/resources.pri'
+sha256 = '584974fb3e9ec5b987a55b1c2f4a172966e875c0265261a73e478862b5c8ccca'
+made_by = 'apps/build.py clock'
+reason = "our own apps: docs/research/11-apps.md"
+
+[[ours]]
+path = 'Programs\W10M\W10M.Clock\Assets\Small.png'
+source = 'work/build/w10m-apps/W10M.Clock/Assets/Small.png'
+sha256 = '8126a1f0bde7e8c6b0fe9f967a0704aa5470a19c70047d640acbe3b9fab49c69'
+made_by = 'apps/build.py clock'
+reason = "our own apps: docs/research/11-apps.md"
+
+[[ours]]
+path = 'Programs\W10M\W10M.Clock\Assets\Splash.png'
+source = 'work/build/w10m-apps/W10M.Clock/Assets/Splash.png'
+sha256 = '2953c88b1dc02e445a8aa5a44e5e0275ac2be6c267b6066868893bfa867fae4d'
+made_by = 'apps/build.py clock'
+reason = "our own apps: docs/research/11-apps.md"
+
+[[ours]]
+path = 'Programs\W10M\W10M.Clock\Assets\Store.png'
+source = 'work/build/w10m-apps/W10M.Clock/Assets/Store.png'
+sha256 = 'f18e274d92cc4f49d400b688f5879a085f91730163e222e5b031de2b10eeeb38'
+made_by = 'apps/build.py clock'
+reason = "our own apps: docs/research/11-apps.md"
+
+[[ours]]
+path = 'Programs\W10M\W10M.Clock\Assets\Tile.png'
+source = 'work/build/w10m-apps/W10M.Clock/Assets/Tile.png'
+sha256 = '38821170e977130ef0194146179a7840e0667bd7c3407a886b834feb98fa1695'
+made_by = 'apps/build.py clock'
+reason = "our own apps: docs/research/11-apps.md"
+
+[[ours]]
+path = 'Programs\W10M\W10M.Clock\Assets\Tile71.png'
+source = 'work/build/w10m-apps/W10M.Clock/Assets/Tile71.png'
+sha256 = 'd670131e62129de631c06145f944101397b8fb43d4c6de12b693381a8aff83e2'
+made_by = 'apps/build.py clock'
+reason = "our own apps: docs/research/11-apps.md"
+
+[[ours]]
+path = 'Programs\W10M\W10M.Clock\Assets\Wide.png'
+source = 'work/build/w10m-apps/W10M.Clock/Assets/Wide.png'
+sha256 = '1f27163e1691913f6e205236207df4bde1b64eb54eb311bec4daac50461d7b72'
+made_by = 'apps/build.py clock'
+reason = "our own apps: docs/research/11-apps.md"
+
+[[ours]]
+path = 'Programs\W10M\W10M.Notes\AppxManifest.xml'
+source = 'work/build/w10m-apps/W10M.Notes/AppxManifest.xml'
+sha256 = 'f5e4c4ea2873754c9092f9d5de40470e7c31aec2ef93f8deaf4651ecef4bc818'
+made_by = 'apps/build.py notes'
+reason = "our own apps: docs/research/11-apps.md"
+
+[[ours]]
+path = 'Programs\W10M\W10M.Notes\notes.exe'
+source = 'work/build/w10m-apps/W10M.Notes/notes.exe'
+sha256 = 'f8ad837e50bae182323963d33dd5476614e314f3042e65ed3fe681e281b99b7f'
+made_by = 'apps/build.py notes'
+reason = "our own apps: docs/research/11-apps.md"
+
+[[ours]]
+path = 'Programs\W10M\W10M.Notes\resources.pri'
+source = 'work/build/w10m-apps/W10M.Notes/resources.pri'
+sha256 = '57e1ed6f3a0a6e5b0596054b4d4e4276e9fd7603d89a4bc40fb6033b92d2dade'
+made_by = 'apps/build.py notes'
+reason = "our own apps: docs/research/11-apps.md"
+
+[[ours]]
+path = 'Programs\W10M\W10M.Notes\Assets\Small.png'
+source = 'work/build/w10m-apps/W10M.Notes/Assets/Small.png'
+sha256 = '98cc7874338ddd26ae289d1bc4ac08b86dabaa0b935e4828ba194393e0bd3994'
+made_by = 'apps/build.py notes'
+reason = "our own apps: docs/research/11-apps.md"
+
+[[ours]]
+path = 'Programs\W10M\W10M.Notes\Assets\Splash.png'
+source = 'work/build/w10m-apps/W10M.Notes/Assets/Splash.png'
+sha256 = 'b82090167f0eee5f73fc194092f314e89d2563df3c424eaf85157a66f530ce3e'
+made_by = 'apps/build.py notes'
+reason = "our own apps: docs/research/11-apps.md"
+
+[[ours]]
+path = 'Programs\W10M\W10M.Notes\Assets\Store.png'
+source = 'work/build/w10m-apps/W10M.Notes/Assets/Store.png'
+sha256 = '77867527f0113ccd22b928b7e9f862cb4a32094ab20a78a42dc6d1daf1a9acb0'
+made_by = 'apps/build.py notes'
+reason = "our own apps: docs/research/11-apps.md"
+
+[[ours]]
+path = 'Programs\W10M\W10M.Notes\Assets\Tile.png'
+source = 'work/build/w10m-apps/W10M.Notes/Assets/Tile.png'
+sha256 = '0ba28b32d7e15511b92484751d847ce0ec6e9208f45104ae4986a98ed6ec83a0'
+made_by = 'apps/build.py notes'
+reason = "our own apps: docs/research/11-apps.md"
+
+[[ours]]
+path = 'Programs\W10M\W10M.Notes\Assets\Tile71.png'
+source = 'work/build/w10m-apps/W10M.Notes/Assets/Tile71.png'
+sha256 = 'de6506c197b1dbbc4cb40ce5c9a69eeb986e3d6e31220ea2b5c270badefa500f'
+made_by = 'apps/build.py notes'
+reason = "our own apps: docs/research/11-apps.md"
+
+[[ours]]
+path = 'Programs\W10M\W10M.Notes\Assets\Wide.png'
+source = 'work/build/w10m-apps/W10M.Notes/Assets/Wide.png'
+sha256 = 'd3a02f0a3a9bedae3d61ba8c1aead1a656a45608994da0cc146d0e80aa42c9eb'
+made_by = 'apps/build.py notes'
+reason = "our own apps: docs/research/11-apps.md"
+
+[[ours]]
+path = 'Programs\W10M\W10M.Photos\AppxManifest.xml'
+source = 'work/build/w10m-apps/W10M.Photos/AppxManifest.xml'
+sha256 = '43d11a9b15315d40907c1de1a2246e3e178866a9ff2643a2e62cda5d65091819'
+made_by = 'apps/build.py photos'
+reason = "our own apps: docs/research/11-apps.md"
+
+[[ours]]
+path = 'Programs\W10M\W10M.Photos\photos.exe'
+source = 'work/build/w10m-apps/W10M.Photos/photos.exe'
+sha256 = '2a73494c569df52a3a6cbf2cd1773f4d23b99a100ed0807067af191f695c2308'
+made_by = 'apps/build.py photos'
+reason = "our own apps: docs/research/11-apps.md"
+
+[[ours]]
+path = 'Programs\W10M\W10M.Photos\resources.pri'
+source = 'work/build/w10m-apps/W10M.Photos/resources.pri'
+sha256 = '5a81077853a28645204493dae48994da3190bac36c67087994c15f801ceed795'
+made_by = 'apps/build.py photos'
+reason = "our own apps: docs/research/11-apps.md"
+
+[[ours]]
+path = 'Programs\W10M\W10M.Photos\Assets\Small.png'
+source = 'work/build/w10m-apps/W10M.Photos/Assets/Small.png'
+sha256 = 'd62d8b356d6784836d44468f43deacd2dbd695e488c1e5b154e81d5cf312b38e'
+made_by = 'apps/build.py photos'
+reason = "our own apps: docs/research/11-apps.md"
+
+[[ours]]
+path = 'Programs\W10M\W10M.Photos\Assets\Splash.png'
+source = 'work/build/w10m-apps/W10M.Photos/Assets/Splash.png'
+sha256 = 'f7a7e21bb51675a0245d7c4d92511cd112a575c355f0c0839cf35656bf7674a4'
+made_by = 'apps/build.py photos'
+reason = "our own apps: docs/research/11-apps.md"
+
+[[ours]]
+path = 'Programs\W10M\W10M.Photos\Assets\Store.png'
+source = 'work/build/w10m-apps/W10M.Photos/Assets/Store.png'
+sha256 = '02217ee8125759f3663121c4c4f83217e0e2f1373363cd96e2d23f4765faacc5'
+made_by = 'apps/build.py photos'
+reason = "our own apps: docs/research/11-apps.md"
+
+[[ours]]
+path = 'Programs\W10M\W10M.Photos\Assets\Tile.png'
+source = 'work/build/w10m-apps/W10M.Photos/Assets/Tile.png'
+sha256 = 'b626ede10fb143eb00719e39784b2002ad7e58541f266f9d6a22bc6bc3565ad9'
+made_by = 'apps/build.py photos'
+reason = "our own apps: docs/research/11-apps.md"
+
+[[ours]]
+path = 'Programs\W10M\W10M.Photos\Assets\Tile71.png'
+source = 'work/build/w10m-apps/W10M.Photos/Assets/Tile71.png'
+sha256 = 'ee51a60d9f85c8a4a0311e4942310cb63ac603acb3749d77161525d65ae10164'
+made_by = 'apps/build.py photos'
+reason = "our own apps: docs/research/11-apps.md"
+
+[[ours]]
+path = 'Programs\W10M\W10M.Photos\Assets\Wide.png'
+source = 'work/build/w10m-apps/W10M.Photos/Assets/Wide.png'
+sha256 = 'a9fa0cf5f65b5c6daf9b1c6dba96f83edd5eb2187093dde7d02235b1d4f953e2'
+made_by = 'apps/build.py photos'
+reason = "our own apps: docs/research/11-apps.md"
+
+[[ours]]
+path = 'Programs\W10M\W10M.Settings\AppxManifest.xml'
+source = 'work/build/w10m-apps/W10M.Settings/AppxManifest.xml'
+sha256 = 'e359f77ae6ed9819f2477780095edeb44a688eb0ca35fb355c30209eca8c1776'
+made_by = 'apps/build.py settings'
+reason = "our own apps: docs/research/11-apps.md"
+
+[[ours]]
+path = 'Programs\W10M\W10M.Settings\resources.pri'
+source = 'work/build/w10m-apps/W10M.Settings/resources.pri'
+sha256 = 'efaa1cf17399b91d73fd5589702c3027a012a875859982bcae80b29d287e9330'
+made_by = 'apps/build.py settings'
+reason = "our own apps: docs/research/11-apps.md"
+
+[[ours]]
+path = 'Programs\W10M\W10M.Settings\settings.exe'
+source = 'work/build/w10m-apps/W10M.Settings/settings.exe'
+sha256 = 'acd1f7aa554cc3d144071e494e4b115839bf624afd3867f1cf0f3f6bc4e4d394'
+made_by = 'apps/build.py settings'
+reason = "our own apps: docs/research/11-apps.md"
+
+[[ours]]
+path = 'Programs\W10M\W10M.Settings\Assets\Small.png'
+source = 'work/build/w10m-apps/W10M.Settings/Assets/Small.png'
+sha256 = 'ffd882a4130e4b6ab45890e6e84c36894910be74c6857e08d7a71c40b3885213'
+made_by = 'apps/build.py settings'
+reason = "our own apps: docs/research/11-apps.md"
+
+[[ours]]
+path = 'Programs\W10M\W10M.Settings\Assets\Splash.png'
+source = 'work/build/w10m-apps/W10M.Settings/Assets/Splash.png'
+sha256 = 'cc5d200af6d0b1cff1a6b3797348076a5724f24bb7e29651cbfebc228d65e985'
+made_by = 'apps/build.py settings'
+reason = "our own apps: docs/research/11-apps.md"
+
+[[ours]]
+path = 'Programs\W10M\W10M.Settings\Assets\Store.png'
+source = 'work/build/w10m-apps/W10M.Settings/Assets/Store.png'
+sha256 = '3b289d56f60cc01a88add84c6d715066f31a829a68ff809512f0870e4767d404'
+made_by = 'apps/build.py settings'
+reason = "our own apps: docs/research/11-apps.md"
+
+[[ours]]
+path = 'Programs\W10M\W10M.Settings\Assets\Tile.png'
+source = 'work/build/w10m-apps/W10M.Settings/Assets/Tile.png'
+sha256 = '48da0a735a0870afbc1802e9496103dcd82ead7ac7b975f5a13b21a697903324'
+made_by = 'apps/build.py settings'
+reason = "our own apps: docs/research/11-apps.md"
+
+[[ours]]
+path = 'Programs\W10M\W10M.Settings\Assets\Tile71.png'
+source = 'work/build/w10m-apps/W10M.Settings/Assets/Tile71.png'
+sha256 = '14e1c21fc210aea750cd8671f296c9a6b957235dda0ed5908a373fab52355c02'
+made_by = 'apps/build.py settings'
+reason = "our own apps: docs/research/11-apps.md"
+
+[[ours]]
+path = 'Programs\W10M\W10M.Settings\Assets\Wide.png'
+source = 'work/build/w10m-apps/W10M.Settings/Assets/Wide.png'
+sha256 = 'df15800bf7d2daa0072e575393ac940cbfdaf6e650328d8f43ca93d9c0394fb8'
+made_by = 'apps/build.py settings'
+reason = "our own apps: docs/research/11-apps.md"
+
+[[registry]]
+key = 'HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\DefaultApplications'
+name = ".jpg"
+kind = "REG_SZ"
+value = 'W10M.Photos_rsp95p9r8zdam'
+reason = "the app that opens it: Microsoft.Windows.Photos_8wekyb3d8bbwe before"
+
+[[registry]]
+key = 'HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\DefaultApplications'
+name = ".jpeg"
+kind = "REG_SZ"
+value = 'W10M.Photos_rsp95p9r8zdam'
+reason = "the app that opens it: Microsoft.Windows.Photos_8wekyb3d8bbwe before"
+
+[[registry]]
+key = 'HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\DefaultApplications'
+name = ".png"
+kind = "REG_SZ"
+value = 'W10M.Photos_rsp95p9r8zdam'
+reason = "the app that opens it: Microsoft.Windows.Photos_8wekyb3d8bbwe before"
+
+[[registry]]
+key = 'HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\DefaultApplications'
+name = ".bmp"
+kind = "REG_SZ"
+value = 'W10M.Photos_rsp95p9r8zdam'
+reason = "the app that opens it: Microsoft.Windows.Photos_8wekyb3d8bbwe before"
+
+[[registry]]
+key = 'HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\DefaultApplications'
+name = ".gif"
+kind = "REG_SZ"
+value = 'W10M.Photos_rsp95p9r8zdam'
+reason = "the app that opens it: Microsoft.Windows.Photos_8wekyb3d8bbwe before"
+
+[[registry]]
+key = 'HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\DefaultApplications'
+name = ".txt"
+kind = "REG_SZ"
+value = 'W10M.Notes_rsp95p9r8zdam'
+reason = "the app that opens it: there was no entry"
+
+[[registry]]
+key = 'HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\DefaultApplications'
+name = ".csv"
+kind = "REG_SZ"
+value = 'W10M.Notes_rsp95p9r8zdam'
+reason = "the app that opens it: there was no entry"
+
+[[registry]]
+key = 'HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\DefaultApplications'
+name = "http"
+kind = "REG_SZ"
+value = 'W10M.Browser_rsp95p9r8zdam'
+reason = "the app that opens it: Microsoft.MicrosoftEdge_8wekyb3d8bbwe before"
+
+[[registry]]
+key = 'HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\DefaultApplications'
+name = "https"
+kind = "REG_SZ"
+value = 'W10M.Browser_rsp95p9r8zdam'
+reason = "the app that opens it: Microsoft.MicrosoftEdge_8wekyb3d8bbwe before"
+
+[[registry]]
+key = 'HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\DefaultApplications'
+name = ".htm"
+kind = "REG_SZ"
+value = 'W10M.Browser_rsp95p9r8zdam'
+reason = "the app that opens it: Microsoft.MicrosoftEdge_8wekyb3d8bbwe before"
+
+[[registry]]
+key = 'HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\DefaultApplications'
+name = ".html"
+kind = "REG_SZ"
+value = 'W10M.Browser_rsp95p9r8zdam'
+reason = "the app that opens it: Microsoft.MicrosoftEdge_8wekyb3d8bbwe before"

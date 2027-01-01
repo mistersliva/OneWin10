@@ -1,0 +1,31 @@
+name: Feature request
+description: Something that WinDroid should do, or do better.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        One wish per request. **Is it a question** ("is it possible to…", "are there plans for…")? Ask it in [Discussions](https://github.com/WindySha/WinDroid/discussions/categories/q-a).
+  - type: checkboxes
+    id: checked
+    attributes:
+      label: Before you send it
+      options:
+        - label: No [issue, open or closed](https://github.com/WindySha/WinDroid/issues?q=is%3Aissue), asks for it already. (If one does, give it a 👍 instead.)
+          required: true
+        - label: It is not under "Will not work" in the [known issues](https://github.com/WindySha/WinDroid/blob/main/KNOWN-ISSUES.md) (telephony, SMS, Bluetooth, NFC, Microsoft's online services).
+          required: true
+  - type: textarea
+    id: want
+    attributes:
+      label: What you would like
+      description: What WinDroid should do, and where in the app or in Windows. A sketch or a screenshot helps.
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: What it is for
+      description: What you want to do and cannot do today, or how you manage without it.
+    validations:
+      required: true

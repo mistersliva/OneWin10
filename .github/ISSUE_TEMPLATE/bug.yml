@@ -1,0 +1,90 @@
+name: Bug report
+description: Something fails, hangs or crashes. Not for questions or wishes.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **A question?** Ask it in [Discussions](https://github.com/WindySha/WinDroid/discussions/categories/q-a). **A wish?** Use the [feature request](https://github.com/WindySha/WinDroid/issues/new?template=feature.yml).
+        Do not post files of Windows or links to them.
+  - type: checkboxes
+    id: checked
+    attributes:
+      label: Before you send it
+      options:
+        - label: This is a fault, not a question or a wish.
+          required: true
+        - label: It is not in the [known issues](https://github.com/WindySha/WinDroid/blob/main/KNOWN-ISSUES.md), and no [open issue](https://github.com/WindySha/WinDroid/issues) describes it. (If one does, add your phone and log there.)
+          required: true
+  - type: input
+    id: version
+    attributes:
+      label: WinDroid version
+      description: In the app, Menu → App update, at the bottom. Please write the number, not "latest".
+      placeholder: "0.7.8"
+    validations:
+      required: true
+  - type: input
+    id: phone
+    attributes:
+      label: Phone model
+      placeholder: "Samsung Galaxy A35"
+    validations:
+      required: true
+  - type: dropdown
+    id: android
+    attributes:
+      label: Android version
+      description: In Android's settings, About phone.
+      options:
+        - Android 8.1
+        - Android 9
+        - Android 10
+        - Android 11
+        - Android 12
+        - Android 13
+        - Android 14
+        - Android 15
+        - Android 16
+        - Android 17
+        - Another, or not sure
+    validations:
+      required: true
+  - type: input
+    id: soc
+    attributes:
+      label: Processor / SoC
+      description: Leave it empty if you do not know it.
+      placeholder: "e.g. Snapdragon 8 Gen 3, Exynos 1380 (optional)"
+  - type: dropdown
+    id: stage
+    attributes:
+      label: Where it goes wrong
+      options:
+        - Choosing or unpacking the pack
+        - The start of Windows
+        - The setup wizard
+        - Start and the shell
+        - An app of Windows or of this project
+        - An app that I installed
+        - Sound, camera or network
+        - An update of WinDroid
+        - Building
+        - Something else
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens
+      description: What you did, what you saw, what you expected. A screenshot helps.
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: |
+        In the app, Menu → Logs → Copy, after the problem and before the next start; if Windows has started again since, take the tab Previous. Without a log a black screen or a crash can rarely be explained.
+        It can hold names of files and apps; look through it first. If it is too long for GitHub, save it as a .txt file and drop that into "What happens".
+      render: text

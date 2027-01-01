@@ -1,0 +1,103 @@
+description = "Wi-Fi in Windows: its own service WlanSvc, with an adapter that the kernel makes from what Android says (src/nt/wifi.cpp)"
+
+# Needs a kernel that can join a network (docs/research/10-wifi.md, section 9), and the pntwifi.dll of the same state: with one of
+# them alone Windows asks for a password that goes nowhere. An older kernel has no adapter: WlanSvc and pntwifi end at each start.
+# full.toml says when this file may go in.
+
+[[service]]
+names = ["WlanSvc"]
+start = "package"
+reason = "Windows' own Wi-Fi page, tile and status bar ask it"
+
+[[ours]]
+path = 'Windows\System32\pntwifi.dll'
+source = 'work/build/driver/wifi-join/pntwifi.dll'
+sha256 = 'db43b306fe0c799dd2edc2c836ef67bfc37055a159af25e2be1e1bbbc57f5d8d'
+rights_of = 'Windows\System32\wlansvc.dll'
+made_by = 'kernel/driver/wifi/build.sh'
+reason = "asks WlanSvc to join the network that Android is in; without it Windows wants a password that only Android has"
+
+[[registry]]
+key = 'HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\WlanSvc'
+name = "DependOnService"
+kind = "REG_MULTI_SZ"
+value = '"RpcSs"'
+reason = "nativewifip is a driver; the kernel answers in its place"
+
+[[registry]]
+key = 'HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Control\NetworkUxManager\Windows.Networking.UX.Internal.WlanMediaManager'
+name = "Active"
+kind = "REG_DWORD"
+value = "0x1"
+reason = "the Wi-Fi tile and page take their list from here"
+
+# The service pntwifi.
+[[registry]]
+key = 'HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\pntwifi'
+name = "Type"
+kind = "REG_DWORD"
+value = '0x20'
+reason = "our service that keeps Windows in the network that Android is in"
+
+[[registry]]
+key = 'HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\pntwifi'
+name = "Start"
+kind = "REG_DWORD"
+value = '0x2'
+reason = "our service that keeps Windows in the network that Android is in"
+
+[[registry]]
+key = 'HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\pntwifi'
+name = "ErrorControl"
+kind = "REG_DWORD"
+value = '0x1'
+reason = "our service that keeps Windows in the network that Android is in"
+
+[[registry]]
+key = 'HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\pntwifi'
+name = "ImagePath"
+kind = "REG_EXPAND_SZ"
+value = '%SystemRoot%\system32\svchost.exe -k netsvcs'
+reason = "our service that keeps Windows in the network that Android is in"
+
+[[registry]]
+key = 'HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\pntwifi'
+name = "ObjectName"
+kind = "REG_SZ"
+value = 'LocalSystem'
+reason = "our service that keeps Windows in the network that Android is in"
+
+[[registry]]
+key = 'HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\pntwifi'
+name = "DependOnService"
+kind = "REG_MULTI_SZ"
+value = '"WlanSvc"'
+reason = "our service that keeps Windows in the network that Android is in"
+
+[[registry]]
+key = 'HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\pntwifi'
+name = "RequiredPrivileges"
+kind = "REG_MULTI_SZ"
+value = '"SeChangeNotifyPrivilege","SeImpersonatePrivilege"'
+reason = "without this list the whole process gets all privileges of LocalSystem; it only calls wlanapi.dll and reads from a device"
+
+[[registry]]
+key = 'HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\pntwifi\Parameters'
+name = "ServiceDll"
+kind = "REG_EXPAND_SZ"
+value = '%SystemRoot%\System32\pntwifi.dll'
+reason = "our service that keeps Windows in the network that Android is in"
+
+[[group]]
+from = "LocalSystemNetworkRestricted"
+into = "netsvcs"
+services = ["WlanSvc"]
+gains = []
+reason = "no process more for Wi-Fi: netsvcs runs all the time"
+
+[[group]]
+from = "netsvcs"
+into = "netsvcs"
+services = ["pntwifi"]
+gains = []
+reason = "puts our service into the list of netsvcs, which svchost.exe reads"

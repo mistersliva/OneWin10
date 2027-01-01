@@ -1,0 +1,20 @@
+[package]
+name = "w10m-screen"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+description = "Puts the kernel's picture into the app's window (app/src/main/kotlin/run/w10m/app/Screen.kt)"
+publish = false
+
+[lib]
+name = "w10mscreen"
+crate-type = ["cdylib", "rlib"]
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true
+
+[workspace]
