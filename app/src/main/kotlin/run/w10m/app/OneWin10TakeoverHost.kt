@@ -259,14 +259,6 @@ object OneWin10TakeoverHost {
                     println("[OneWin10Takeover] Connected to pocketnt session socket")
                     s.outputStream.write("z $width $height\n".toByteArray())
                     runCatching { pushTelemetry(force = true) }
-                    runCatching {
-                        val camLine = TakeoverCam.safeProbe()
-                        if (camLine.isNotEmpty()) {
-                            println("[OneWin10Takeover] NDK cameras: $camLine")
-                            sendLine(camLine)
-                            sendLine("Q 1")
-                        }
-                    }
                     val input = s.inputStream
                     val buf = ByteArrayOutputStream()
                     while (running.get()) {
