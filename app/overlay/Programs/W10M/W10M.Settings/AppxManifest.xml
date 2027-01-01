@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Made by apps/build.py. Do not edit. -->
 <Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10" xmlns:mp="http://schemas.microsoft.com/appx/2014/phone/manifest" xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10" IgnorableNamespaces="uap mp">
-  <Identity Name="W10M.Settings" Publisher="CN=W10M" Version="1.0.2.0" ProcessorArchitecture="arm64" />
+  <Identity Name="W10M.Settings" Publisher="CN=W10M" Version="1.0.0.0" ProcessorArchitecture="arm64" />
   <mp:PhoneIdentity PhoneProductId="5b8f3c10-7a4e-4d0b-9f51-57310d000006" PhonePublisherId="00000000-0000-0000-0000-000000000000" />
   <Properties><DisplayName>OneWIN</DisplayName><PublisherDisplayName>OneWIN</PublisherDisplayName><Logo>Assets\Store.png</Logo></Properties>
   <Dependencies><TargetDeviceFamily Name="Windows.Universal" MinVersion="10.0.14393.0" MaxVersionTested="10.0.15254.0" /></Dependencies>

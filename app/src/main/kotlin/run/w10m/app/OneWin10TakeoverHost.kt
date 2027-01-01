@@ -129,26 +129,37 @@ object OneWin10TakeoverHost {
             }.start()
         }
 
-        // Hardware volume key watcher (forwards Volume Up/Down to Windows + VolUp+VolDown 3s return to One UI)
+        // Hardware volume key watcher:
+        // - Quick press Vol Up + Vol Down together (< 1.5s) -> toggles native OneWIN Control Center overlay!
+        // - Hold Vol Up + Vol Down for 3 seconds -> directly returns to One UI!
         val volUpHeld = AtomicBoolean(false)
         val volDownHeld = AtomicBoolean(false)
         val comboSince = AtomicLong(0L)
+        val comboTriggeredReturn = AtomicBoolean(false)
         for (keyPath in inputDevices.keyPaths) {
             Thread({
                 readKeysLoop(keyPath) { code, down ->
                     if (code == 115) volUpHeld.set(down) // KEY_VOLUMEUP
                     if (code == 114) volDownHeld.set(down) // KEY_VOLUMEDOWN
                     if (volUpHeld.get() && volDownHeld.get()) {
+                        comboTriggeredReturn.set(false)
                         comboSince.compareAndSet(0L, SystemClock.uptimeMillis())
                     } else {
-                        comboSince.set(0L)
-                        val vk = when (code) {
-                            115 -> 0xAF // VK_VOLUME_UP
-                            114 -> 0xAE // VK_VOLUME_DOWN
-                            116 -> 0x00 // KEY_POWER
-                            else -> 0
+                        val startedAt = comboSince.getAndSet(0L)
+                        if (startedAt > 0L && !comboTriggeredReturn.get()) {
+                            val heldMs = SystemClock.uptimeMillis() - startedAt
+                            if (heldMs in 40L..1800L) {
+                                println("[OneWin10Takeover] Quick VolUp+VolDown (${heldMs}ms) -> toggling OneWIN overlay")
+                                if (overlayUi.visible) overlayUi.hide() else overlayUi.show()
+                            }
+                        } else if (!overlayUi.visible) {
+                            val vk = when (code) {
+                                115 -> 0xAF // VK_VOLUME_UP
+                                114 -> 0xAE // VK_VOLUME_DOWN
+                                else -> 0
+                            }
+                            if (vk != 0) sendLine("k $vk ${if (down) 1 else 0}")
                         }
-                        if (vk != 0) sendLine("k $vk ${if (down) 1 else 0}")
                     }
                 }
             }, "onewin10-keys").apply { isDaemon = true }.start()
@@ -159,6 +170,7 @@ object OneWin10TakeoverHost {
             while (running.get()) {
                 val since = comboSince.get()
                 if (since > 0L && volUpHeld.get() && volDownHeld.get() && SystemClock.uptimeMillis() - since >= 3000L) {
+                    comboTriggeredReturn.set(true)
                     println("[OneWin10Takeover] Volume Up + Volume Down held for 3s -> returning to One UI")
                     sendLine("X")
                     runCatching { Thread.sleep(1500L) }
@@ -623,7 +635,11 @@ object OneWin10TakeoverHost {
 
     /** Reads Wi-Fi / mobile interface state + full nearby Wi-Fi scan list from snapshot/wpa_cli. */
     private fun readNetworkAndWifi(seq: AtomicInteger): Pair<String, String> {
-        val wlanUp = runCatching { File("/sys/class/net/wlan0/operstate").readText().trim() == "up" }.getOrDefault(false)
+        val operUp = runCatching { File("/sys/class/net/wlan0/operstate").readText().trim() == "up" }.getOrDefault(false)
+        val hasWlanIp = runCatching {
+            ProcessBuilder("/system/bin/sh", "-c", "ip -4 addr show wlan0 2>/dev/null").start().inputStream.bufferedReader().readText().contains("inet ")
+        }.getOrDefault(false)
+        val wlanUp = operUp || hasWlanIp
         var connectedSsid = ""
         var connectedRssi = -55
         var connectedFreq = 5180

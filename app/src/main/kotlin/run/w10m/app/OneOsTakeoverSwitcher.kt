@@ -188,9 +188,12 @@ if [ "$refreshHz" -ge 90 ]; then
     settings put system min_refresh_rate "${refreshHz}.0" 2>/dev/null || true
 fi
 
-# Snapshot Wi-Fi status and nearby networks while Android Wi-Fi service is still running
+# Snapshot Wi-Fi status, nearby networks, IP & gateway while Android Wi-Fi service is still running
 cmd wifi status > "${'$'}STAGE/wifi_status.txt" 2>/dev/null || true
 cmd wifi list-scan-results > "${'$'}STAGE/wifi_scan.txt" 2>/dev/null || true
+WLAN_CIDR=${'$'}(ip -4 addr show wlan0 2>/dev/null | awk '/inet / {print ${'$'}2; exit}')
+WLAN_GW=${'$'}(ip route show table all 2>/dev/null | awk '/default via / && /dev wlan0/ {print ${'$'}3; exit}')
+echo "[OneWin10] Saved wlan0 IP=${'$'}{WLAN_CIDR:-none} GW=${'$'}{WLAN_GW:-none}"
 
 # Give the app 1.2 seconds to show the live switch logs screen before stopping One UI
 sleep 1.2
@@ -206,6 +209,17 @@ while [ "${'$'}n" -lt 8 ]; do
     n=${'$'}((n + 1))
 done
 kill -9 ${'$'}(pidof system_server 2>/dev/null) 2>/dev/null || true
+
+# Preserve live wlan0 IP + default route after system_server/ConnectivityService stops
+if [ -n "${'$'}WLAN_CIDR" ]; then
+    ip link set wlan0 up 2>/dev/null || true
+    ip addr replace "${'$'}WLAN_CIDR" dev wlan0 2>/dev/null || true
+    if [ -n "${'$'}WLAN_GW" ]; then
+        ip route replace default via "${'$'}WLAN_GW" dev wlan0 2>/dev/null || true
+        ip rule add pref 100 lookup main 2>/dev/null || true
+    fi
+    echo "[OneWin10] Preserved wlan0 route: ${'$'}WLAN_CIDR via ${'$'}{WLAN_GW:-direct}"
+fi
 
 # Disarm Samsung's 100s WatchdogSoftdog immediately & keep feeding it every 5s so the phone NEVER reboots mid-session
 for wd in ${'$'}WD_NODES; do
