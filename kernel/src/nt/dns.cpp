@@ -143,6 +143,34 @@ std::string name_of(const in_addr& address) {
     return name.substr(0, name.find('\0'));
 }
 
+// Fallback direct UDP DNS forwarding (8.8.8.8 / 1.1.1.1) when Android's dnsproxyd has no default network
+// (e.g. OneWin10 real takeover mode after stopping zygote/system_server while wlan0 stays routed).
+bool ask_direct_udp(const std::string& packet, std::string& reply) {
+    static const char* kServers[] = {"8.8.8.8", "1.1.1.1"};
+    for (const char* ip : kServers) {
+        int s = ::socket(AF_INET, SOCK_DGRAM | SOCK_CLOEXEC, 0);
+        if (s < 0) continue;
+        timeval tv{2, 0};
+        setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv);
+        setsockopt(s, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof tv);
+        sockaddr_in to{};
+        to.sin_family = AF_INET;
+        to.sin_port = htons(53);
+        inet_pton(AF_INET, ip, &to.sin_addr);
+        if (::sendto(s, packet.data(), packet.size(), 0, reinterpret_cast<sockaddr*>(&to), sizeof to) == static_cast<ssize_t>(packet.size())) {
+            char buf[1500];
+            ssize_t n = ::recv(s, buf, sizeof buf, 0);
+            if (n >= 12) {
+                reply.assign(buf, static_cast<size_t>(n));
+                ::close(s);
+                return true;
+            }
+        }
+        ::close(s);
+    }
+    return false;
+}
+
 void* answer(void* arg) {
     Question* q = static_cast<Question*>(arg);
     const std::string& p = q->packet;
@@ -159,7 +187,7 @@ void* answer(void* arg) {
         u32 type = static_cast<u8>(p[at + 1]) << 8 | static_cast<u8>(p[at + 2]);
         size_t end = at + 5;
         std::string whole;
-        if (!offline(nullptr) && ask_android(p, whole)) {
+        if (!offline(nullptr) && (ask_android(p, whole) || ask_direct_udp(p, whole))) {
             PN_INFO("[net] name %s type %u: %zu bytes, code %u", name.c_str(), type, whole.size(), static_cast<u8>(whole[3]) & 15);
             sendto(q->sock, whole.data(), whole.size(), 0, reinterpret_cast<sockaddr*>(&q->from), sizeof q->from);
             delete q;

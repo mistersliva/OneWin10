@@ -45,9 +45,20 @@ class OneWin10OverlayUi(
         }
         confirmingReturn = false
         if (surface == null) createLayer()
+        if (surface == null || surface?.isValid != true) {
+            System.err.println("[OneWIN-Overlay] Cannot show overlay: surface is null/invalid")
+            visible = false
+            return
+        }
         setLayerVisible(true)
-        visible = true
-        render()
+        if (render()) {
+            visible = true
+            println("[OneWIN-Overlay] Overlay shown successfully")
+        } else {
+            System.err.println("[OneWIN-Overlay] render() failed -> hiding overlay so Windows stays responsive")
+            setLayerVisible(false)
+            visible = false
+        }
     }
 
     fun hide() {
@@ -96,7 +107,7 @@ class OneWin10OverlayUi(
             val ctrl = builderCls.getMethod("build").invoke(builder) ?: return
 
             val tx = txCls.getDeclaredConstructor().newInstance()
-            runCatching { txCls.getMethod("setLayer", scCls, Int::class.javaPrimitiveType).invoke(tx, ctrl, 0x40000020) }
+            runCatching { txCls.getMethod("setLayer", scCls, Int::class.javaPrimitiveType).invoke(tx, ctrl, 0x7FFFFFFE) }
             runCatching { txCls.getMethod("setBufferSize", scCls, Int::class.javaPrimitiveType, Int::class.javaPrimitiveType).invoke(tx, ctrl, width, height) }
             runCatching { txCls.getMethod("setPosition", scCls, Float::class.javaPrimitiveType, Float::class.javaPrimitiveType).invoke(tx, ctrl, 0f, 0f) }
             runCatching { txCls.getMethod("setAlpha", scCls, Float::class.javaPrimitiveType).invoke(tx, ctrl, 1.0f) }
@@ -105,6 +116,10 @@ class OneWin10OverlayUi(
 
             sc = ctrl
             surface = Surface::class.java.getConstructor(scCls).newInstance(ctrl)
+            println("[OneWIN-Overlay] SurfaceControl created: valid=${surface?.isValid}")
+        }.onFailure {
+            System.err.println("[OneWIN-Overlay] createLayer failed: $it")
+            it.printStackTrace()
         }
     }
 
@@ -120,10 +135,12 @@ class OneWin10OverlayUi(
         }
     }
 
-    fun render() {
-        val s = surface ?: return
-        if (!s.isValid) return
-        val canvas: Canvas = runCatching { s.lockCanvas(null) }.getOrNull() ?: return
+    fun render(): Boolean {
+        val s = surface ?: return false
+        if (!s.isValid) return false
+        val canvas: Canvas = runCatching { s.lockCanvas(null) }.onFailure {
+            System.err.println("[OneWIN-Overlay] lockCanvas failed: $it")
+        }.getOrNull() ?: return false
         try {
             val scScale = width / 360f
             fun px(dp: Float) = dp * scScale
@@ -293,6 +310,7 @@ class OneWin10OverlayUi(
                 buttons.clear()
                 buttons.addAll(newButtons)
             }
+            return true
         } finally {
             runCatching { s.unlockCanvasAndPost(canvas) }
         }
