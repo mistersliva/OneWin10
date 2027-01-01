@@ -274,7 +274,6 @@ configurations.all {
     exclude(group = "androidx.appcompat", module = "appcompat")
     exclude(group = "androidx.core", module = "core")
     exclude(group = "androidx.core", module = "core-ktx")
-    exclude(group = "sesl.androidx.core", module = "core-ktx")
     exclude(group = "sesl.androidx.picker", module = "picker-color")
     exclude(group = "sesl.androidx.picker", module = "picker-app")
     exclude(group = "androidx.coordinatorlayout", module = "coordinatorlayout")
