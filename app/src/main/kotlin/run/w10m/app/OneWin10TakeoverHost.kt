@@ -226,6 +226,7 @@ object OneWin10TakeoverHost {
         val changed = Rect()
         val currentFrame = AtomicReference<Frame?>(null)
         var speakerHandle = 0L
+        var cameraMem = 0L
 
         val drawTask = Runnable {
             val part = synchronized(changed) { Rect(changed).also { changed.setEmpty() } }
@@ -246,6 +247,14 @@ object OneWin10TakeoverHost {
                     println("[OneWin10Takeover] Connected to pocketnt session socket")
                     s.outputStream.write("z $width $height\n".toByteArray())
                     runCatching { pushTelemetry(force = true) }
+                    runCatching {
+                        val camLine = TakeoverCam.safeProbe()
+                        if (camLine.isNotEmpty()) {
+                            println("[OneWin10Takeover] NDK cameras: $camLine")
+                            sendLine(camLine)
+                            sendLine("Q 1")
+                        }
+                    }
                     val input = s.inputStream
                     val buf = ByteArrayOutputStream()
                     while (running.get()) {
@@ -289,6 +298,25 @@ object OneWin10TakeoverHost {
                                         val idle = changed.isEmpty
                                         changed.union(x, y, (x + rw).coerceAtMost(f.width), (y + rh).coerceAtMost(f.height))
                                         if (idle && !changed.isEmpty) drawHandler.post(drawTask)
+                                    }
+                                }
+                            }
+                            line.startsWith("c ") -> {
+                                if (fd0 != null) {
+                                    val dupFd = ParcelFileDescriptor.dup(fd0).detachFd()
+                                    runCatching { Os.close(fd0) }
+                                    TakeoverCam.safeStop()
+                                    if (cameraMem != 0L) Pictures.close(cameraMem)
+                                    cameraMem = Pictures.open(dupFd)
+                                }
+                                if (line == "c ask") {
+                                    sendLine("Q 1")
+                                } else {
+                                    val p = line.split(' ').drop(1).mapNotNull { it.toIntOrNull() }
+                                    TakeoverCam.safeStop()
+                                    if (p.size == 5 && cameraMem != 0L) {
+                                        val ok = TakeoverCam.safeStart(p[1], p[2], p[3], p[0], cameraMem)
+                                        sendLine("S ${p[0]} ${if (ok) 2 else 4}")
                                     }
                                 }
                             }
@@ -347,6 +375,8 @@ object OneWin10TakeoverHost {
         exitLatch.await()
 
         println("[OneWin10Takeover] Cleaning up SurfaceFlinger layer and audio")
+        TakeoverCam.safeStop()
+        if (cameraMem != 0L) runCatching { Pictures.close(cameraMem) }
         overlayUi.release()
         storeServer?.stop()
         if (speakerHandle != 0L) runCatching { Speaker.close(speakerHandle) }

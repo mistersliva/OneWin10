@@ -9,9 +9,9 @@ plugins {
 val top: File = rootDir.parentFile
 providers.gradleProperty("w10m.build").orNull?.let { layout.buildDirectory = top.resolve(it) }
 
-val appVersion = providers.gradleProperty("w10m.versionName").getOrElse("1.0.8")
+val appVersion = providers.gradleProperty("w10m.versionName").getOrElse("1.0.9")
 // A release has a higher one than its betas, or the app would not offer it to those who have a beta.
-val appVersionCode = providers.gradleProperty("w10m.versionCode").map(String::toInt).getOrElse(9)
+val appVersionCode = providers.gradleProperty("w10m.versionCode").map(String::toInt).getOrElse(10)
 // GitHub Release hosting the matching windows.w10p image for Windows 10 Mobile.
 // Pinned to WindySha/WinDroid v0.7.6 (latest release carrying windows.w10p + windows.w10p.sha256).
 val imageRepo = providers.gradleProperty("w10m.imageRepo").getOrElse("WindySha/WinDroid")
@@ -238,7 +238,7 @@ val executables = tasks.register<Executables>("executables") {
     files.from(top.resolve("crates/w10m-screen/target/aarch64-linux-android/release/libw10mscreen.so"))
     files.from(top.resolve("crates/w10m-camera/target/aarch64-linux-android/release/libw10mcamera.so"))
     files.from(top.resolve("crates/w10m-sound/target/aarch64-linux-android/release/libw10msound.so"))
-    files.from(listOf("pocketnt", "pntgpu").map { kernel.resolve(it) })
+    files.from(listOf("pocketnt", "pntgpu", "libonewin10cam.so").map { kernel.resolve(it) })
 }
 val packName = providers.gradleProperty("w10m.pack").getOrElse("")
 val packFile = top.resolve(packName).takeIf { packName.isNotEmpty() && it.isFile }
@@ -268,4 +268,24 @@ androidComponents {
         it.sources.jniLibs?.addGeneratedSourceDirectory(executables, Executables::out)
         it.sources.assets?.addGeneratedSourceDirectory(image, Image::out)
     }
+}
+
+configurations.all {
+    exclude(group = "androidx.appcompat", module = "appcompat")
+    exclude(group = "androidx.core", module = "core")
+    exclude(group = "androidx.core", module = "core-ktx")
+    exclude(group = "sesl.androidx.core", module = "core-ktx")
+    exclude(group = "sesl.androidx.picker", module = "picker-color")
+    exclude(group = "sesl.androidx.picker", module = "picker-app")
+    exclude(group = "androidx.coordinatorlayout", module = "coordinatorlayout")
+    exclude(group = "androidx.drawerlayout", module = "drawerlayout")
+    exclude(group = "androidx.fragment", module = "fragment")
+    exclude(group = "androidx.recyclerview", module = "recyclerview")
+    exclude(group = "androidx.customview", module = "customview")
+    exclude(group = "com.google.android.material", module = "material")
+}
+
+dependencies {
+    implementation("io.github.tribalfs:oneui-design:0.9.13+oneui8")
+    implementation("io.github.oneuiproject:icons:1.1.0")
 }

@@ -1,43 +1,40 @@
 package run.w10m.app
 
-import android.app.Activity
-import android.app.AlertDialog
-import android.app.Dialog
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
-import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.util.TypedValue
 import android.view.Gravity
+import android.view.Menu
+import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
-import android.view.Window
-import android.view.WindowManager
 import android.widget.Button
+import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.PopupMenu
-import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
+import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.app.AppCompatDelegate
+import dev.oneuiproject.oneui.layout.ToolbarLayout
+import dev.oneuiproject.oneui.R as OuiIcons
 import java.io.File
 import kotlin.math.roundToInt
 
 /**
- * Screen 2 (System Detail) matching the exact OneiOS screenshot:
- * - Centered large header: "Windows 10" + "SM-S931B · PocketNT (Native) · 15254"
- * - Back "<" & overflow "⋮" toolbar row
- * - Card 1 (#161618, 26dp): Green check "Ready to switch" + "Help and recovery" (VolUp+VolDown 3s)
- * - Section header: "On this phone"
- * - Card 2 (#161618, 26dp): "This phone", "Runtime", "Display & GPU", "OneWIN Store & Apps"
- * - Pinned bottom pill button (#38383A, 28dp): "Switch to Windows 10"
+ * Screen 2 (System Detail) built with the REAL Samsung One UI 9 (SESL9) `ToolbarLayout`,
+ * native One UI 9 icons (`io.github.oneuiproject:icons`), and One UI 9 `AlertDialog`s —
+ * matching `akshaynexus/OneiOS` pixel for pixel.
  */
-class OneOsSystemDetailActivity : Activity() {
+class OneOsSystemDetailActivity : AppCompatActivity() {
     private lateinit var session: Session
+    private lateinit var toolbarLayout: ToolbarLayout
     private lateinit var statusIcon: TextView
     private lateinit var statusTitle: TextView
     private lateinit var statusSub: TextView
@@ -54,11 +51,20 @@ class OneOsSystemDetailActivity : Activity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_YES)
         super.onCreate(savedInstanceState)
         session = Session.get(this)
         runCatching { detectDisplayRefreshRate() }
-        setContentView(buildContentView())
-        applyBars()
+        setContentView(R.layout.activity_oneos_detail)
+
+        toolbarLayout = findViewById(R.id.toolbar_layout)
+        toolbarLayout.setTitle("Windows 10", "Windows 10")
+        toolbarLayout.setSubtitle("${Build.MODEL} · PocketNT (Native) · 15254")
+        toolbarLayout.setNavigationButtonIcon(getDrawable(OuiIcons.drawable.ic_oui_back))
+        toolbarLayout.setNavigationButtonOnClickListener { finish() }
+        setSupportActionBar(toolbarLayout.toolbar)
+
+        populateContent(findViewById(R.id.detail_content), findViewById(R.id.detail_footer))
 
         Thread({
             rootStatus = runCatching { OneOsRootBooster.probe() }.getOrElse { OneOsRootBooster.RootStatus(false, "none") }
@@ -77,14 +83,21 @@ class OneOsSystemDetailActivity : Activity() {
         super.onStop()
     }
 
-    private fun applyBars() {
-        runCatching {
-            @Suppress("DEPRECATION")
-            window.statusBarColor = Color.BLACK
-            @Suppress("DEPRECATION")
-            window.navigationBarColor = Color.BLACK
-            window.decorView.post { runCatching { Bars.dress(window, light = false) } }
-        }
+    override fun onCreateOptionsMenu(menu: Menu): Boolean {
+        menu.add(0, 1, 0, "Install .appx / .xap")
+        menu.add(0, 2, 1, "Files & Transfer")
+        menu.add(0, 3, 2, "Last session logs")
+        menu.add(0, 4, 3, "Full Settings")
+        return true
+    }
+
+    override fun onOptionsItemSelected(item: MenuItem): Boolean = when (item.itemId) {
+        android.R.id.home -> { finish(); true }
+        1 -> { startActivity(Intent(this, InstallActivity::class.java)); true }
+        2 -> { startActivity(Intent(this, FilesActivity::class.java)); true }
+        3 -> { startActivity(Intent(this, OneOsBootProgressActivity::class.java).putExtra(OneOsBootProgressActivity.EXTRA_VIEW_ONLY, true)); true }
+        4 -> { startActivity(Intent(this, SettingsActivity::class.java)); true }
+        else -> super.onOptionsItemSelected(item)
     }
 
     private fun detectDisplayRefreshRate() {
@@ -99,61 +112,8 @@ class OneOsSystemDetailActivity : Activity() {
         }
     }
 
-    private fun buildContentView(): View {
-        val outer = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.BLACK)
-        }
-
-        // Scrollable body
-        val scroll = ScrollView(this).apply { isFillViewport = true }
-        val body = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(14), dp(24), dp(14), dp(20))
-        }
-
-        // Centered One UI 9 Big Title Header
-        body.addView(TextView(this).apply {
-            text = "Windows 10"
-            setTextColor(Color.WHITE)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 34f)
-            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
-            gravity = Gravity.CENTER
-        })
-        body.addView(TextView(this).apply {
-            text = "${Build.MODEL} · PocketNT (Native) · 15254"
-            setTextColor(0xFFA0A0A4.toInt())
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
-            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
-            gravity = Gravity.CENTER
-            setPadding(0, dp(8), 0, dp(18))
-        })
-
-        // Back "<" and "⋮" row (exact screenshot layout)
-        val navRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(6), dp(2), dp(6), dp(14))
-        }
-        navRow.addView(TextView(this).apply {
-            text = "‹"
-            setTextColor(Color.WHITE)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 34f)
-            setPadding(dp(6), 0, dp(16), 0)
-            setOnClickListener { finish() }
-        })
-        navRow.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
-        navRow.addView(TextView(this).apply {
-            text = "⋮"
-            setTextColor(Color.WHITE)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 24f)
-            typeface = Typeface.DEFAULT_BOLD
-            setPadding(dp(14), dp(4), dp(8), dp(4))
-            setOnClickListener { showOverflowMenu(it) }
-        })
-        body.addView(navRow)
-
-        // Card 1: Status + Help & Recovery
+    private fun populateContent(body: LinearLayout, footer: LinearLayout) {
+        // Card 1: Ready to switch + Help and recovery
         val card1 = darkCard()
 
         val statusRow = LinearLayout(this).apply {
@@ -196,12 +156,14 @@ class OneOsSystemDetailActivity : Activity() {
             setPadding(0, dp(16), 0, dp(4))
             setOnClickListener { showHelpDialog() }
         }
-        helpRow.addView(TextView(this).apply {
-            text = "🔊"
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
-            gravity = Gravity.CENTER
+        val volIcon = ImageView(this).apply {
+            setImageResource(OuiIcons.drawable.ic_oui_audio_outline)
+            setColorFilter(0xFF6E9BFF.toInt())
             background = roundedDrawable(0xFF232B42.toInt(), 20f)
-        }, LinearLayout.LayoutParams(dp(38), dp(38)).apply { marginEnd = dp(16) })
+            val p = dp(9)
+            setPadding(p, p, p, p)
+        }
+        helpRow.addView(volIcon, LinearLayout.LayoutParams(dp(40), dp(40)).apply { marginEnd = dp(16) })
 
         val helpCol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         helpCol.addView(TextView(this).apply {
@@ -217,11 +179,10 @@ class OneOsSystemDetailActivity : Activity() {
             setPadding(0, dp(4), dp(8), 0)
         })
         helpRow.addView(helpCol, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-        helpRow.addView(TextView(this).apply {
-            text = "›"
-            setTextColor(Color.WHITE)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 26f)
-        })
+        helpRow.addView(ImageView(this).apply {
+            setImageResource(OuiIcons.drawable.ic_oui_arrow_right)
+            setColorFilter(Color.WHITE)
+        }, LinearLayout.LayoutParams(dp(20), dp(20)))
         card1.addView(helpRow)
         body.addView(card1)
 
@@ -234,7 +195,7 @@ class OneOsSystemDetailActivity : Activity() {
             setPadding(dp(16), dp(22), dp(16), dp(10))
         })
 
-        // Card 2: This phone / Runtime / Display & GPU / OneWIN Store
+        // Card 2: On this phone
         val card2 = darkCard()
         thisPhoneSub = addInfoRow(card2, "This phone", "Checking…") {}
         card2.addView(divider())
@@ -251,15 +212,7 @@ class OneOsSystemDetailActivity : Activity() {
         }
         body.addView(card2)
 
-        scroll.addView(body, MATCH_PARENT, WRAP_CONTENT)
-        outer.addView(scroll, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
-
-        // Pinned bottom Switch pill button (exact screenshot #38383A pill!)
-        val footer = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.BLACK)
-            setPadding(dp(20), dp(10), dp(20), dp(22))
-        }
+        // Pinned One UI 9 bottom pill button
         switchBtn = Button(this).apply {
             isAllCaps = false
             text = "Switch to Windows 10"
@@ -270,9 +223,6 @@ class OneOsSystemDetailActivity : Activity() {
             setOnClickListener { onSwitchClicked() }
         }
         footer.addView(switchBtn, LinearLayout.LayoutParams(MATCH_PARENT, dp(56)))
-        outer.addView(footer, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
-
-        return outer
     }
 
     private fun addInfoRow(parent: LinearLayout, title: String, subtitle: String, onClick: () -> Unit): TextView {
@@ -360,68 +310,23 @@ class OneOsSystemDetailActivity : Activity() {
         val sw = phys.width.coerceIn(640, 3840)
         val sh = phys.height.coerceIn(800, 3840)
         val hz = session.targetRefreshRate()
-        showSwitchConfirmSheet(w, sw, sh, hz)
-    }
-
-    private fun showSwitchConfirmSheet(w: Windows, sw: Int, sh: Int, hz: Int) {
-        val dialog = Dialog(this)
-        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
-        val sheet = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            background = roundedDrawable(0xFF1E1E22.toInt(), 28f)
-            setPadding(dp(22), dp(22), dp(22), dp(20))
-        }
-        sheet.addView(TextView(this).apply {
-            text = "Switch to Windows 10?"
-            setTextColor(Color.WHITE)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
-            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
-        })
-        sheet.addView(TextView(this).apply {
-            text = "One UI will close while Windows 10 Mobile runs natively (${sw}×${sh} @ ${hz} Hz).\n\nOpen the OneWIN app inside Windows (for logs, temperature & return) or hold Volume Up + Volume Down for 3 seconds to return to One UI."
-            setTextColor(MUTED)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-            setPadding(0, dp(10), 0, dp(18))
-        })
-        sheet.addView(Button(this).apply {
-            isAllCaps = false
-            text = "Switch now"
-            setTextColor(Color.WHITE)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
-            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
-            background = roundedDrawable(0xFF2F6FE0.toInt(), 26f)
-            setOnClickListener {
-                dialog.dismiss()
+        AlertDialog.Builder(this)
+            .setTitle("Switch to Windows 10?")
+            .setMessage(
+                "One UI will close while Windows 10 Mobile runs natively (${sw}×${sh} @ ${hz} Hz).\n\n" +
+                    "Open the OneWIN app on Start (logs, temperature, brightness & confirmed return) or hold Volume Up + Volume Down for 3 seconds to return to One UI."
+            )
+            .setPositiveButton("Switch now") { _, _ ->
                 session.stop()
-                val res = OneOsTakeoverSwitcher.switchToWindows(this@OneOsSystemDetailActivity, w, sw, sh, hz)
+                val res = OneOsTakeoverSwitcher.switchToWindows(this, w, sw, sh, hz)
                 if (res.started) {
-                    startActivity(Intent(this@OneOsSystemDetailActivity, OneOsBootProgressActivity::class.java))
+                    startActivity(Intent(this, OneOsBootProgressActivity::class.java))
                 } else {
-                    Toast.makeText(this@OneOsSystemDetailActivity, res.message, Toast.LENGTH_LONG).show()
+                    Toast.makeText(this, res.message, Toast.LENGTH_LONG).show()
                 }
             }
-        }, LinearLayout.LayoutParams(MATCH_PARENT, dp(52)))
-        sheet.addView(Button(this).apply {
-            isAllCaps = false
-            text = getString(android.R.string.cancel)
-            setTextColor(Color.WHITE)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
-            background = roundedDrawable(0xFF333336.toInt(), 24f)
-            setOnClickListener { dialog.dismiss() }
-        }, LinearLayout.LayoutParams(MATCH_PARENT, dp(46)).apply { topMargin = dp(8) })
-
-        dialog.setContentView(sheet)
-        dialog.window?.apply {
-            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-            setGravity(Gravity.BOTTOM)
-            setLayout(MATCH_PARENT, WRAP_CONTENT)
-            attributes = attributes.apply {
-                y = dp(12)
-                flags = flags or WindowManager.LayoutParams.FLAG_DIM_BEHIND
-                dimAmount = 0.6f
-            }
-        }
-        dialog.show()
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
     }
 
     private fun showDisplayGpuDialog() {
@@ -437,8 +342,7 @@ class OneOsSystemDetailActivity : Activity() {
                 when (which) {
                     0 -> {
                         val rates = listOf(0, 120, 90, 60).filter { it == 0 || it <= detectedMaxHz }
-                        val next = rates[(rates.indexOf(w.refreshRate) + 1) % rates.size]
-                        w.refreshRate = next
+                        w.refreshRate = rates[(rates.indexOf(w.refreshRate) + 1) % rates.size]
                     }
                     1 -> w.gpu = !w.gpu
                     2 -> w.gpuAllApps = !w.gpuAllApps
@@ -477,28 +381,12 @@ class OneOsSystemDetailActivity : Activity() {
         AlertDialog.Builder(this)
             .setTitle("Help and recovery")
             .setMessage(
-                "• Inside Windows 10 Mobile, open the OneWIN app on Start to view live CPU/battery temperature, kernel logs, OneWIN Store, and Return to One UI (with confirmation).\n\n" +
+                "• Inside Windows 10 Mobile, tap the OneWIN tile on Start for live CPU/battery temperature, brightness, kernel logs, and confirmed Return to One UI.\n\n" +
                     "• Hardware shortcut: hold Volume Up + Volume Down for 3 seconds anywhere to return to One UI.\n\n" +
-                    "• Failsafe: if anything freezes, holding Power + Volume Down restarts cleanly into One UI."
+                    "• Failsafe: holding Power + Volume Down restarts cleanly into One UI."
             )
             .setPositiveButton("OK", null)
             .show()
-    }
-
-    private fun showOverflowMenu(anchor: View) {
-        val menu = PopupMenu(this, anchor)
-        menu.menu.add(0, 1, 0, "Install .appx / .xap")
-        menu.menu.add(0, 2, 1, "Files & Transfer")
-        menu.menu.add(0, 3, 2, "Full Settings")
-        menu.setOnMenuItemClickListener { item ->
-            when (item.itemId) {
-                1 -> startActivity(Intent(this, InstallActivity::class.java))
-                2 -> startActivity(Intent(this, FilesActivity::class.java))
-                3 -> startActivity(Intent(this, SettingsActivity::class.java))
-            }
-            true
-        }
-        menu.show()
     }
 
     private fun darkCard(): LinearLayout = LinearLayout(this).apply {

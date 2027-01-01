@@ -17,6 +17,14 @@
         <item name="android:windowDisablePreview">true</item>
     </style>
 
+    <!-- Authentic Samsung One UI 9 (SESL9) theme used by OneOS / OneiOS screens -->
+    <style name="OneOsTheme" parent="OneUITheme">
+        <item name="colorPrimary">#2F6FE0</item>
+        <item name="colorPrimaryDark">#2F6FE0</item>
+        <item name="colorAccent">#2F6FE0</item>
+        <item name="android:windowBackground">@android:color/black</item>
+    </style>
+
     <!-- Ask.kt: over the whole screen, and the page can be seen through it. -->
     <style name="Ask" parent="@android:style/Theme.DeviceDefault.Dialog.NoActionBar">
         <item name="android:windowIsFloating">false</item>

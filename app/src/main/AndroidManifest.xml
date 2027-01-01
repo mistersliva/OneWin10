@@ -52,7 +52,7 @@
             android:exported="true"
             android:launchMode="singleTop"
             android:screenOrientation="portrait"
-            android:theme="@style/Settings">
+            android:theme="@style/OneOsTheme">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -66,12 +66,12 @@
             android:name=".OneOsSystemDetailActivity"
             android:exported="false"
             android:screenOrientation="portrait"
-            android:theme="@style/Settings" />
+            android:theme="@style/OneOsTheme" />
         <activity
             android:name=".OneOsBootProgressActivity"
             android:exported="false"
             android:screenOrientation="portrait"
-            android:theme="@style/Settings" />
+            android:theme="@style/OneOsTheme" />
         <activity
             android:name=".MainActivity"
             android:configChanges="orientation|screenSize|screenLayout|keyboard|keyboardHidden|navigation|touchscreen|uiMode|smallestScreenSize|density"

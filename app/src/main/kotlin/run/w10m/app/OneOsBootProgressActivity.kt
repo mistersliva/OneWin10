@@ -1,6 +1,5 @@
 package run.w10m.app
 
-import android.app.Activity
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -16,17 +15,15 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.app.AppCompatDelegate
 import java.io.File
 import kotlin.math.roundToInt
 
 /**
  * Full-screen OneOS switch progress & live log viewer.
- *
- * Shown when switching to Windows 10 Mobile (streaming `/data/local/tmp/onewin10/session.log` +
- * `host.log` + `kernel.log` live until One UI stops) and also accessible in view-only mode
- * ("Last session logs") after returning to One UI.
  */
-class OneOsBootProgressActivity : Activity() {
+class OneOsBootProgressActivity : AppCompatActivity() {
     private val main = Handler(Looper.getMainLooper())
     private lateinit var titleView: TextView
     private lateinit var subtitleView: TextView
@@ -43,6 +40,7 @@ class OneOsBootProgressActivity : Activity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_YES)
         super.onCreate(savedInstanceState)
         viewOnly = intent.getBooleanExtra(EXTRA_VIEW_ONLY, false)
         setContentView(buildContentView())

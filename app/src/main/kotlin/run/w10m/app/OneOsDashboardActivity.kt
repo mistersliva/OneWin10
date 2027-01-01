@@ -1,6 +1,5 @@
 package run.w10m.app
 
-import android.app.Activity
 import android.content.Intent
 import android.graphics.Canvas
 import android.graphics.Color
@@ -23,21 +22,20 @@ import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.PopupMenu
 import android.widget.TextView
+import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.app.AppCompatDelegate
+import androidx.appcompat.widget.PopupMenu
+import dev.oneuiproject.oneui.R as OuiIcons
 import kotlin.math.roundToInt
 
 /**
- * Screen 1 (Main Launcher) matching the exact OneiOS / OneOS visual design:
- * - Pure black AMOLED background (#000000)
- * - Top bar: OneOS blue icon + "OneWIN" two-tone wordmark + Settings gear icon
- * - Single centered "OneWIN" tab header (only Windows 10 Mobile)
- * - Tall vertical gradient card (#0B0E24 -> #23308C -> #58369A) with "Experimental" pill,
- *   3-dot menu, centered "Windows 10" / "OneWIN" hero text, and bottom "Open" pill button.
+ * Screen 1 (Main Launcher) using authentic Samsung One UI 9 (SESL9) & OneiOS visual design.
  */
-class OneOsDashboardActivity : Activity() {
+class OneOsDashboardActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_YES)
         super.onCreate(savedInstanceState)
         setContentView(buildContentView())
         applyBars()
@@ -87,7 +85,7 @@ class OneOsDashboardActivity : Activity() {
         }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
 
         val gear = ImageView(this).apply {
-            setImageResource(R.drawable.ic_settings)
+            setImageResource(OuiIcons.drawable.ic_oui_settings_outline)
             setColorFilter(Color.WHITE)
             val p = dp(6)
             setPadding(p, p, p, p)

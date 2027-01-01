@@ -81,9 +81,16 @@ jobs:
           key: deps-${{ hashFiles('crates/*/Cargo.lock', 'app/*.kts', 'app/gradle/wrapper/gradle-wrapper.properties') }}
 
       - name: Kernel
-        run: JOBS=$(nproc) kernel/scripts/build.sh
+        run: |
+          JOBS=$(nproc) kernel/scripts/build.sh
+          "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android31-clang++" \
+            -shared -O2 -fPIC kernel/src/onewin10_cam.cpp \
+            -o work/build/kernel/libonewin10cam.so -lcamera2ndk -lmediandk -llog
 
       - name: App
+        env:
+          GH_PACKAGES_USER: ${{ github.actor }}
+          GH_PACKAGES_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           cd app
           ./gradlew --no-daemon assembleRelease \

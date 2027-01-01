@@ -8,3 +8,9 @@
 -keepclassmembers class run.w10m.app.Speaker {
     public static native <methods>;
 }
+-keep class run.w10m.app.Pictures {
+    public static native <methods>;
+}
+-keep class run.w10m.app.TakeoverCam {
+    public static native <methods>;
+}
