@@ -9,9 +9,9 @@ plugins {
 val top: File = rootDir.parentFile
 providers.gradleProperty("w10m.build").orNull?.let { layout.buildDirectory = top.resolve(it) }
 
-val appVersion = providers.gradleProperty("w10m.versionName").getOrElse("1.0.16")
+val appVersion = providers.gradleProperty("w10m.versionName").getOrElse("1.0.17")
 // A release has a higher one than its betas, or the app would not offer it to those who have a beta.
-val appVersionCode = providers.gradleProperty("w10m.versionCode").map(String::toInt).getOrElse(17)
+val appVersionCode = providers.gradleProperty("w10m.versionCode").map(String::toInt).getOrElse(18)
 // GitHub Release hosting the matching windows.w10p image for Windows 10 Mobile.
 // Pinned to WindySha/WinDroid v0.7.6 (latest release carrying windows.w10p + windows.w10p.sha256).
 val imageRepo = providers.gradleProperty("w10m.imageRepo").getOrElse("WindySha/WinDroid")
