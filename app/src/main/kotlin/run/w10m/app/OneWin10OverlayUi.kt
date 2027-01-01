@@ -179,38 +179,56 @@ class OneWin10OverlayUi(
         val scScale = width / 360f
         fun px(dp: Float) = dp * scScale
 
+        val boldTf = runCatching {
+            listOf("/system/fonts/Roboto-Bold.ttf", "/system/fonts/Roboto-Medium.ttf", "/system/fonts/Roboto-Regular.ttf")
+                .firstOrNull { File(it).isFile }?.let { Typeface.createFromFile(it) }
+        }.getOrNull()
+        val regTf = runCatching {
+            listOf("/system/fonts/Roboto-Regular.ttf", "/system/fonts/DroidSans.ttf")
+                .firstOrNull { File(it).isFile }?.let { Typeface.createFromFile(it) }
+        }.getOrNull()
+        val monoTf = runCatching {
+            listOf("/system/fonts/DroidSansMono.ttf", "/system/fonts/Roboto-Regular.ttf")
+                .firstOrNull { File(it).isFile }?.let { Typeface.createFromFile(it) }
+        }.getOrNull()
+
         val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF090B10.toInt() }
         val cardPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF161618.toInt() }
         val tilePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF23272F.toInt() }
         val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.WHITE
             textSize = px(26f)
-            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+            if (boldTf != null) typeface = boldTf
+            isFakeBoldText = true
         }
         val blueTitlePaint = Paint(titlePaint).apply { color = 0xFF2F6FE0.toInt() }
         val hPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.WHITE
             textSize = px(16f)
-            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+            if (boldTf != null) typeface = boldTf
+            isFakeBoldText = true
         }
         val mutedPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = 0xFFA0A0A4.toInt()
             textSize = px(12.5f)
+            if (regTf != null) typeface = regTf
         }
         val valPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.WHITE
             textSize = px(17.5f)
-            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+            if (boldTf != null) typeface = boldTf
+            isFakeBoldText = true
         }
         val logPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = 0xFFD0DAE8.toInt()
             textSize = px(10.5f)
-            typeface = Typeface.MONOSPACE
+            if (monoTf != null) typeface = monoTf
         }
         val btnTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.WHITE
             textSize = px(14.5f)
-            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+            if (boldTf != null) typeface = boldTf
+            isFakeBoldText = true
             textAlign = Paint.Align.CENTER
         }
 

@@ -149,6 +149,8 @@ restore_oneui() {
     for wd in ${'$'}WD_NODES; do
         [ -c "${'$'}wd" ] && printf 'V' > "${'$'}wd" 2>/dev/null || true
     done
+    # Clean up temporary policy routing rule before returning to One UI
+    ip rule del pref 50 lookup main 2>/dev/null || true
     # Keep Windows drive accessible to the OneWin10 app after root session
     chown -R $appUid:$appUid "$filesDir/windows" 2>/dev/null || true
 
@@ -212,16 +214,17 @@ kill -9 ${'$'}(pidof system_server 2>/dev/null) 2>/dev/null || true
 
 # Preserve live wlan0 IP + default route after system_server/ConnectivityService stops
 if [ -n "${'$'}WLAN_CIDR" ]; then
-    # Ask wpa_supplicant to stay associated if WifiService closed its client socket
-    /vendor/bin/wpa_cli -p /data/vendor/wifi/wpa/sockets -i wlan0 reconnect 2>/dev/null || true
     ip link set wlan0 up 2>/dev/null || true
     ip addr replace "${'$'}WLAN_CIDR" dev wlan0 2>/dev/null || true
     if [ -n "${'$'}WLAN_GW" ]; then
-        ip route replace default via "${'$'}WLAN_GW" dev wlan0 2>/dev/null || true
-        ip rule add pref 100 lookup main 2>/dev/null || true
+        ip route replace default via "${'$'}WLAN_GW" dev wlan0 table main 2>/dev/null || true
+        ip rule del pref 50 lookup main 2>/dev/null || true
+        ip rule add pref 50 from all lookup main 2>/dev/null || true
+        ip route flush cache 2>/dev/null || true
     fi
+    CARRIER=${'$'}(cat /sys/class/net/wlan0/carrier 2>/dev/null || echo "?")
     PING_RES=${'$'}(ping -c 1 -W 2 8.8.8.8 >/dev/null 2>&1 && echo "ONLINE" || echo "OFFLINE")
-    echo "[OneWin10] Preserved wlan0 route: ${'$'}WLAN_CIDR via ${'$'}{WLAN_GW:-direct} (8.8.8.8: ${'$'}PING_RES)"
+    echo "[OneWin10] Preserved wlan0 route: ${'$'}WLAN_CIDR via ${'$'}{WLAN_GW:-direct} (carrier=${'$'}CARRIER, 8.8.8.8=${'$'}PING_RES)"
 fi
 
 # Disarm Samsung's 100s WatchdogSoftdog immediately & keep feeding it every 5s so the phone NEVER reboots mid-session
